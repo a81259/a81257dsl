@@ -1,0 +1,2291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetiDSL Swimlane Viewer</title>
+  <style>
+    :root {
+      --bg: #edf2f5;
+      --panel: #ffffff;
+      --ink: #1b2530;
+      --muted: #586576;
+      --line: #d6dee5;
+      --accent: #005fb8;
+      --sticky-gap: 8px;
+      --sticky-stack-h: 190px;
+      --engine-mte2: #355c7d;
+      --engine-mte3: #2a9d8f;
+      --engine-mte1: #5f7a48;
+      --engine-mte: #3c6e71;
+      --engine-scalar: #e76f51;
+      --engine-event: #6d597a;
+      --engine-pipe: #8a5a44;
+      --engine-aic: #264653;
+      --engine-aiv: #006d77;
+      --engine-other: #7d8597;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "IBM Plex Sans", "Noto Sans", "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 20% 15%, #f8fbff 0, transparent 35%),
+        radial-gradient(circle at 90% 5%, #fff6eb 0, transparent 28%),
+        linear-gradient(170deg, #eef3f7, #e8edf2);
+    }
+
+    .app {
+      max-width: 1760px;
+      margin: 0 auto;
+      padding: 10px 12px 14px;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 10px;
+      min-height: 100vh;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .sticky-topbar {
+      position: sticky;
+      top: var(--sticky-gap);
+      z-index: 70;
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(10px);
+    }
+
+    .sticky-toolbar {
+      position: sticky;
+      top: calc(var(--sticky-gap) + 72px);
+      z-index: 65;
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(10px);
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr 260px 180px;
+      gap: 12px;
+      align-items: center;
+      min-height: 52px;
+    }
+
+    .title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .subtitle {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input,
+    select,
+    button {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 9px;
+      font-size: 13px;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    button {
+      cursor: pointer;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .toolbar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .toolbar-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #2d3f50;
+    }
+
+    .toolbar-summary {
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .toolbar-toggle {
+      width: auto;
+      min-width: 104px;
+      padding: 7px 12px;
+      font-size: 12px;
+      border-radius: 999px;
+      background: #e9f2ff;
+      border-color: #c8def8;
+      color: #1b5188;
+    }
+
+    .toolbar-toggle:hover {
+      background: #ddeeff;
+    }
+
+    .toolbar-body {
+      overflow: hidden;
+    }
+
+    .toolbar-collapsed .toolbar-body {
+      display: none;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(120px, 1fr));
+      gap: 8px;
+      align-items: end;
+    }
+
+    .zoom-control {
+      display: grid;
+      gap: 6px;
+    }
+
+    .zoom-range {
+      width: 100%;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    .zoom-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .zoom-btn {
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.1;
+      font-weight: 600;
+      background: #edf5ff;
+      color: #245282;
+      border: 1px solid #c7dbf2;
+    }
+
+    .zoom-btn:hover {
+      background: #e2efff;
+    }
+
+    .zoom-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      min-height: 16px;
+    }
+
+    .meta-grid {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: minmax(260px, 2.2fr) repeat(4, minmax(120px, 1fr));
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .meta-grid > div {
+      min-width: 0;
+    }
+
+    .meta-grid .v {
+      display: block;
+      margin-top: 2px;
+      font-size: 14px;
+      color: var(--ink);
+      font-weight: 700;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .meta-grid .meta-source .v {
+      font-family: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 11px;
+      color: #2e3a45;
+      background: #f6f9fb;
+      white-space: nowrap;
+    }
+
+    .chip i {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      margin-right: 5px;
+      vertical-align: -1px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.22);
+    }
+
+    .viewer {
+      display: grid;
+      grid-template-columns: minmax(760px, 1fr) 340px;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .timeline-panel {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 0;
+    }
+
+    .scale-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      padding: 2px 2px 9px;
+      margin-bottom: 8px;
+    }
+
+    .scale-window {
+      font-size: 11px;
+      color: var(--muted);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .scale-ruler {
+      position: relative;
+      width: 180px;
+      min-width: 180px;
+      height: 24px;
+    }
+
+    .scale-ruler-line {
+      position: absolute;
+      top: 10px;
+      left: 0;
+      right: 0;
+      border-top: 2px solid #8898aa;
+    }
+
+    .scale-ruler-line::before,
+    .scale-ruler-line::after {
+      content: "";
+      position: absolute;
+      top: -5px;
+      width: 2px;
+      height: 10px;
+      background: #8898aa;
+    }
+
+    .scale-ruler-line::before {
+      left: 0;
+    }
+
+    .scale-ruler-line::after {
+      right: 0;
+    }
+
+    .scale-ruler-label {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: #3f556b;
+      white-space: nowrap;
+    }
+
+    .lanes-wrap {
+      position: relative;
+      overflow: auto;
+      min-height: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .group-row {
+      display: grid;
+      grid-template-columns: 210px 1fr;
+      border-bottom: 1px solid #e9eff4;
+      background: #fff;
+    }
+
+    .group-label {
+      padding: 7px 8px;
+      border-right: 1px solid #eef2f5;
+      background: #f8fbff;
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .group-label .sub {
+      display: block;
+      margin-top: 2px;
+      font-size: 10px;
+      color: var(--muted);
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.3;
+    }
+
+    .group-body {
+      min-width: 0;
+      padding: 3px 0;
+      background: #fff;
+    }
+
+    .engine-row {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      align-items: center;
+      min-height: 24px;
+      border-top: 1px dashed #f0f4f8;
+    }
+
+    .engine-row:first-child {
+      border-top: none;
+    }
+
+    .engine-row.event-subrow {
+      min-height: 18px;
+      opacity: 0.94;
+    }
+
+    .engine-tag {
+      margin-left: 6px;
+      font-size: 9px;
+      letter-spacing: 0.2px;
+      font-weight: 700;
+      color: #355063;
+      border: 1px solid #d5e3ef;
+      border-radius: 999px;
+      padding: 1px 6px;
+      justify-self: start;
+      background: #f3f8fd;
+    }
+
+    .engine-track {
+      position: relative;
+      min-height: 24px;
+      background-image: linear-gradient(to right, rgba(212, 221, 229, 0.35) 1px, transparent 1px);
+      background-size: 40px 100%;
+    }
+
+    .event-bar {
+      position: absolute;
+      top: 4px;
+      height: 17px;
+      border-radius: 5px;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+      box-shadow: inset 0 1px rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+
+    .event-bar:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 8px rgba(15, 30, 45, 0.2);
+      z-index: 3;
+    }
+
+    .event-bar[data-selected="1"] {
+      outline: 2px solid #132332;
+      z-index: 4;
+    }
+
+    .event-bar.sync-flag {
+      border-style: dashed;
+      border-width: 1.6px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 4px rgba(20, 40, 60, 0.2);
+    }
+
+    .event-bar.flag-mirror {
+      top: 7px;
+      height: 11px;
+      opacity: 0.88;
+      box-shadow: none;
+    }
+
+    .dep-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .detail-panel {
+      position: sticky;
+      top: calc(var(--sticky-stack-h) + 10px);
+      align-self: start;
+      max-height: calc(100vh - var(--sticky-stack-h) - 22px);
+      overflow: auto;
+    }
+
+    .detail-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .detail-head h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .tab-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11px;
+      background: #f3f7fb;
+      color: #314150;
+      cursor: pointer;
+      width: auto;
+      font-weight: 600;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .hint {
+      margin-bottom: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .detail-view.hidden,
+    .detail-json.hidden {
+      display: none;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 8px;
+      background: #f8fbfe;
+    }
+
+    .metric .k {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .metric .v {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--ink);
+      font-weight: 700;
+      word-break: break-all;
+    }
+
+    .section-title {
+      margin: 10px 0 6px;
+      font-size: 12px;
+      color: #334758;
+      font-weight: 700;
+    }
+
+    .mini-track {
+      width: 100%;
+      height: 18px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f4f7fa, #f9fcff);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .mini-bar {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      left: 0;
+      width: 0;
+      border-radius: 999px;
+      background: #4f89c8;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+    }
+
+    .mono-line {
+      font-family: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .dep-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-height: 18px;
+    }
+
+    .dep-split {
+      margin-top: 6px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .dep-pane-title {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .dep-item {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 11px;
+      background: #fff;
+      color: #2f3b46;
+    }
+
+    .dep-item.dep-link {
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .dep-item.dep-link:hover {
+      background: #edf4fb;
+      border-color: #9fc1e6;
+    }
+
+    .dep-item.dep-link.active {
+      background: #dcecfb;
+      border-color: #6aa2d8;
+      color: #1f4f7d;
+      font-weight: 700;
+    }
+
+    .params-box,
+    .detail-json {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 11px;
+      line-height: 1.4;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f8fbfd;
+      padding: 8px;
+      max-height: 260px;
+      overflow: auto;
+    }
+
+    @media (max-width: 1120px) {
+      .sticky-topbar,
+      .sticky-toolbar {
+        position: static;
+      }
+      .topbar {
+        grid-template-columns: 1fr;
+      }
+      .controls {
+        grid-template-columns: repeat(2, minmax(120px, 1fr));
+      }
+      .meta-grid {
+        grid-template-columns: repeat(2, minmax(140px, 1fr));
+      }
+      .viewer {
+        grid-template-columns: 1fr;
+      }
+      .detail-panel {
+        position: static;
+        max-height: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="panel sticky-topbar" id="topbarPanel">
+      <div class="topbar">
+        <div>
+          <div class="title">NetiDSL Swimlane Viewer</div>
+          <div class="subtitle">Color by op_type, border by engine. Set/Wait are rendered in per-resource sync sublanes.</div>
+        </div>
+        <div>
+          <label for="jsonFile">Load JSON</label>
+          <input id="jsonFile" type="file" accept=".json,application/json">
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="reloadBtn" type="button">Reload default file</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel sticky-toolbar toolbar-collapsed" id="toolbarPanel">
+      <div class="toolbar-header">
+        <div>
+          <div class="toolbar-title">Filter & Metrics</div>
+          <div class="toolbar-summary" id="toolbarSummary">Collapsed. Click Expand to show filters.</div>
+        </div>
+        <button id="toolbarToggleBtn" class="toolbar-toggle" type="button" aria-expanded="false">Expand</button>
+      </div>
+      <div class="toolbar-body" id="toolbarBody">
+        <div class="controls">
+          <div>
+            <label for="rankFilter">Rank</label>
+            <select id="rankFilter"></select>
+          </div>
+          <div>
+            <label for="engineFilter">Engine</label>
+            <select id="engineFilter"></select>
+          </div>
+          <div>
+            <label for="keywordFilter">Keyword</label>
+            <input id="keywordFilter" placeholder="event_id / op_type / lane_id">
+          </div>
+          <div>
+            <div class="zoom-control">
+              <label for="zoomRange">Zoom (auto scale)</label>
+              <input id="zoomRange" class="zoom-range" type="range" min="5" max="2000" step="5" value="100">
+              <div class="zoom-buttons">
+                <button id="zoomOutBtn" class="zoom-btn" type="button" title="Zoom out">-</button>
+                <button id="zoomFitBtn" class="zoom-btn" type="button" title="Fit timeline width">Fit</button>
+                <button id="zoomInBtn" class="zoom-btn" type="button" title="Zoom in">+</button>
+              </div>
+              <div class="zoom-meta">
+                <span id="zoomPct">100%</span>
+                <span id="zoomScale">1 ns = - px</span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <label for="maxLaneInput">Max groups</label>
+            <input id="maxLaneInput" type="number" min="10" max="1000" value="180">
+          </div>
+          <div>
+            <label for="hideEmptyToggle">Hide empty groups</label>
+            <select id="hideEmptyToggle">
+              <option value="1">Yes</option>
+              <option value="0">No</option>
+            </select>
+          </div>
+        </div>
+        <div class="status" id="statusText">Waiting for data...</div>
+        <div class="meta-grid" id="metaGrid"></div>
+        <div class="legend">
+          <span class="chip"><i style="background:var(--engine-mte1)"></i>MTE1 border</span>
+          <span class="chip"><i style="background:var(--engine-mte2)"></i>MTE2 border</span>
+          <span class="chip"><i style="background:var(--engine-mte3)"></i>MTE3 border</span>
+          <span class="chip"><i style="background:var(--engine-mte)"></i>MTE border</span>
+          <span class="chip"><i style="background:var(--engine-aic)"></i>AIC border</span>
+          <span class="chip"><i style="background:var(--engine-aiv)"></i>AIV border</span>
+          <span class="chip"><i style="background:var(--engine-scalar)"></i>SCALAR border</span>
+          <span class="chip"><i style="background:var(--engine-event)"></i>EVENT border</span>
+          <span class="chip"><i style="background:var(--engine-pipe)"></i>PIPE border</span>
+          <span class="chip"><i style="background:var(--engine-other)"></i>OTHER border</span>
+          <span class="chip">Set/Wait dashed border</span>
+        </div>
+        <div class="legend" id="opLegend"></div>
+      </div>
+    </section>
+
+    <section class="viewer">
+      <section class="panel timeline-panel">
+        <div class="scale-wrap">
+          <div class="scale-window" id="scaleWindow">Window: -</div>
+          <div class="scale-ruler" id="scaleRuler">
+            <div class="scale-ruler-line"></div>
+            <div class="scale-ruler-label" id="scaleRulerLabel">-</div>
+          </div>
+        </div>
+        <div class="lanes-wrap" id="lanesWrap"></div>
+      </section>
+
+      <aside class="panel detail-panel">
+        <div class="detail-head">
+          <h3>Event detail</h3>
+          <div class="tab-row">
+            <button class="tab-btn active" id="detailVisualBtn" type="button">Visual</button>
+            <button class="tab-btn" id="detailJsonBtn" type="button">JSON</button>
+          </div>
+        </div>
+        <div class="hint" id="detailHint">Hover event bar for preview. Click bar to pin/unpin.</div>
+
+        <div class="detail-view" id="detailVisual">
+          <div class="detail-grid">
+            <div class="metric"><span class="k">event_id</span><span class="v" id="dEventId">-</span></div>
+            <div class="metric"><span class="k">op_type</span><span class="v" id="dOpType">-</span></div>
+            <div class="metric"><span class="k">lane_id</span><span class="v" id="dLaneId">-</span></div>
+            <div class="metric"><span class="k">engine</span><span class="v" id="dEngine">-</span></div>
+            <div class="metric"><span class="k">rank / aiv</span><span class="v" id="dRankAiv">-</span></div>
+            <div class="metric"><span class="k">local rank -> remote pe</span><span class="v" id="dLocalRemote">-</span></div>
+            <div class="metric"><span class="k">parent primitive</span><span class="v" id="dPrimitive">-</span></div>
+            <div class="metric"><span class="k">start / end(ns)</span><span class="v" id="dStartEnd">-</span></div>
+            <div class="metric"><span class="k">duration(ns)</span><span class="v" id="dDuration">-</span></div>
+          </div>
+
+          <div class="section-title">Timeline position</div>
+          <div class="mini-track">
+            <div class="mini-bar" id="dMiniBar"></div>
+          </div>
+          <div class="mono-line" id="dMiniText">-</div>
+
+          <div class="section-title">Dependencies</div>
+          <div class="mono-line" id="dDepExplain">Click dependency chip to draw one edge; Cmd/Ctrl+Click to jump.</div>
+          <div class="dep-split">
+            <div>
+              <div class="dep-pane-title">Inbound deps (this event waits for)</div>
+              <div class="dep-list" id="dDepsIn"></div>
+            </div>
+            <div>
+              <div class="dep-pane-title">Outbound deps (events waiting for this)</div>
+              <div class="dep-list" id="dDepsOut"></div>
+            </div>
+          </div>
+
+          <div class="section-title">Params</div>
+          <pre class="params-box" id="dParams">{}</pre>
+          <div class="section-title">Primitive params</div>
+          <pre class="params-box" id="dPrimitiveParams">{}</pre>
+        </div>
+
+        <pre class="detail-json hidden" id="detailJsonBox">Click an event bar to inspect details.</pre>
+      </aside>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var DEFAULT_FILES = [
+        "dispatch_combine_shmem_r4_swimlane.json",
+        "dispatch_combine_shmem_swimlane.json",
+        "allgather_swimlane.json",
+        "outputs/dispatch_combine_shmem_r4_swimlane.json",
+        "outputs/dispatch_combine_shmem_swimlane.json",
+        "outputs/allgather_swimlane.json",
+        "../outputs/dispatch_combine_shmem_r4_swimlane.json",
+        "../outputs/dispatch_combine_shmem_swimlane.json",
+        "../outputs/allgather_swimlane.json"
+      ];
+      var OP_PALETTE = [
+        "#2F6690", "#3A7CA5", "#00A6A6", "#40916C", "#588157", "#778DA9",
+        "#9C6644", "#B56576", "#E76F51", "#F4A261", "#8E7DBE", "#6D597A",
+        "#457B9D", "#43AA8B", "#4D908E", "#577590", "#277DA1", "#F3722C",
+        "#F8961E", "#90BE6D", "#577590", "#A44A3F", "#BC6C25", "#7F5539"
+      ];
+
+      var ENGINE_BORDER = {
+        "MTE1": "#5f7a48",
+        "MTE2": "#355c7d",
+        "MTE3": "#2a9d8f",
+        "MTE": "#3c6e71",
+        "SCALAR": "#e76f51",
+        "EVENT": "#6d597a",
+        "PIPE": "#8a5a44",
+        "AIC": "#264653",
+        "AIV": "#006d77",
+        "OTHER": "#7d8597"
+      };
+
+      var DEP_STYLES = {
+        "hard_event": { label: "HardEvent", color: "#2f6ea8", dash: "7.5 6", width: 2.25 },
+        "cross_core": { label: "CrossCore", color: "#0f9b8e", dash: "10 6", width: 2.35 },
+        "pipe_barrier": { label: "PipeBarrier", color: "#6f7782", dash: "3.5 5.5", width: 2.15 },
+        "barrier_all": { label: "Barrier", color: "#2b9348", dash: "0", width: 2.3 },
+        "signal_wait": { label: "SignalWait", color: "#d97706", dash: "8.5 5", width: 2.3 },
+        "explicit": { label: "Explicit", color: "#7c4d9d", dash: "6.5 5.5", width: 2.1 },
+        "other": { label: "Other", color: "#718096", dash: "5 5", width: 2.0 }
+      };
+      var DEP_KIND_ORDER = ["hard_event", "cross_core", "pipe_barrier", "barrier_all", "signal_wait", "explicit", "other"];
+
+      var state = {
+        data: null,
+        eventById: {},
+        inDepsById: {},
+        outDepsById: {},
+        depKindByPair: {},
+        eventBarById: {},
+        selectedEventId: null,
+        hoverEventId: null,
+        depFromId: null,
+        depToId: null,
+        detailMode: "visual",
+        toolbarCollapsed: true,
+        renderStats: null,
+        zoom: {
+          factor: 1,
+          fitPxPerNs: 1,
+          pxPerNs: 1
+        }
+      };
+
+      var ZOOM_MIN_FACTOR = 0.05;
+      var ZOOM_MAX_FACTOR = 20;
+      var GROUP_LABEL_WIDTH_PX = 210;
+      var ENGINE_TAG_WIDTH_PX = 78;
+      var TRACK_CHROME_PX = 24;
+      var RULER_TARGET_PX = 160;
+      var MIN_BAR_WIDTH_PX = 0.2;
+      var MIN_SYNC_BAR_WIDTH_PX = 2.6;
+
+      function byId(id) {
+        return document.getElementById(id);
+      }
+
+      function toInt(v, fallback) {
+        var n = Number(v);
+        return Number.isFinite(n) ? n : fallback;
+      }
+
+      function clamp(v, minV, maxV) {
+        return Math.max(minV, Math.min(maxV, v));
+      }
+
+      function safeArray(v) {
+        return Array.isArray(v) ? v : [];
+      }
+
+      function formatNsCompact(ns) {
+        var n = Number(ns);
+        if (!Number.isFinite(n)) {
+          return "-";
+        }
+        var abs = Math.abs(n);
+        if (abs >= 1000000000) {
+          return (n / 1000000000).toFixed(abs >= 10000000000 ? 0 : 2) + " s";
+        }
+        if (abs >= 1000000) {
+          return (n / 1000000).toFixed(abs >= 10000000 ? 0 : 2) + " ms";
+        }
+        if (abs >= 1000) {
+          return (n / 1000).toFixed(abs >= 10000 ? 0 : 2) + " us";
+        }
+        return Math.round(n) + " ns";
+      }
+
+      function niceStep(rawStep) {
+        if (!Number.isFinite(rawStep) || rawStep <= 0) {
+          return 1;
+        }
+        var base = Math.pow(10, Math.floor(Math.log10(rawStep)));
+        var m = rawStep / base;
+        if (m <= 1) return base;
+        if (m <= 2) return 2 * base;
+        if (m <= 5) return 5 * base;
+        return 10 * base;
+      }
+
+      function readZoomFactor() {
+        var slider = byId("zoomRange");
+        return clamp((Number(slider.value) || 100) / 100, ZOOM_MIN_FACTOR, ZOOM_MAX_FACTOR);
+      }
+
+      function setZoomFactor(factor) {
+        var slider = byId("zoomRange");
+        var pct = Math.round(clamp(factor, ZOOM_MIN_FACTOR, ZOOM_MAX_FACTOR) * 100);
+        slider.value = String(pct);
+      }
+
+      function computeFitPxPerNs(windowSpanNs) {
+        var wrap = byId("lanesWrap");
+        var viewport = wrap
+          ? (wrap.clientWidth || 0) - GROUP_LABEL_WIDTH_PX - ENGINE_TAG_WIDTH_PX - TRACK_CHROME_PX
+          : 900;
+        viewport = Math.max(220, viewport);
+        var ns = Math.max(1, Number(windowSpanNs) || 1);
+        return viewport / ns;
+      }
+
+      function resolvePxPerNs(windowSpanNs) {
+        var fitPxPerNs = computeFitPxPerNs(windowSpanNs);
+        var factor = readZoomFactor();
+        var pxPerNs = Math.max(0.000001, fitPxPerNs * factor);
+        state.zoom.fitPxPerNs = fitPxPerNs;
+        state.zoom.factor = factor;
+        state.zoom.pxPerNs = pxPerNs;
+        return pxPerNs;
+      }
+
+      function updateZoomMeta(totalNs) {
+        byId("zoomPct").textContent = Math.round(state.zoom.factor * 100) + "%";
+        byId("zoomScale").textContent = "1 ns = " + state.zoom.pxPerNs.toFixed(5) + " px";
+        if (state.renderStats) {
+          state.renderStats.totalNs = Number(totalNs) || 0;
+        }
+      }
+
+      function updateStickyLayout() {
+        var topbar = byId("topbarPanel");
+        var toolbar = byId("toolbarPanel");
+        if (!topbar || !toolbar) {
+          return;
+        }
+        if (window.matchMedia("(max-width: 1120px)").matches) {
+          document.documentElement.style.setProperty("--sticky-stack-h", "0px");
+          toolbar.style.top = "auto";
+          return;
+        }
+        var gap = 8;
+        var between = 6;
+        var topbarH = topbar.offsetHeight || 0;
+        toolbar.style.top = (gap + topbarH + between) + "px";
+        var stackH = gap + topbarH + between + (toolbar.offsetHeight || 0);
+        document.documentElement.style.setProperty("--sticky-stack-h", stackH + "px");
+      }
+
+      function updateToolbarSummary() {
+        var summary = byId("toolbarSummary");
+        if (!summary) {
+          return;
+        }
+        if (!state.renderStats) {
+          summary.textContent = state.toolbarCollapsed
+            ? "Collapsed. Click Expand to show filters."
+            : "Filters expanded.";
+          return;
+        }
+        var s = state.renderStats;
+        summary.textContent =
+          (state.toolbarCollapsed ? "Collapsed | " : "") +
+          "visible " + s.renderedEvents + " events / " + s.renderedGroups + " groups, total " +
+          formatNsCompact(s.totalNs) + ", zoom " + Math.round(state.zoom.factor * 100) + "%";
+      }
+
+      function setToolbarCollapsed(collapsed) {
+        state.toolbarCollapsed = !!collapsed;
+        var panel = byId("toolbarPanel");
+        var btn = byId("toolbarToggleBtn");
+        if (!panel || !btn) {
+          return;
+        }
+        panel.classList.toggle("toolbar-collapsed", state.toolbarCollapsed);
+        if (state.toolbarCollapsed) {
+          btn.textContent = "Expand";
+          btn.setAttribute("aria-expanded", "false");
+        } else {
+          btn.textContent = "Collapse";
+          btn.setAttribute("aria-expanded", "true");
+        }
+        updateToolbarSummary();
+        updateStickyLayout();
+      }
+
+      function hashString(str) {
+        var h = 2166136261;
+        for (var i = 0; i < str.length; i += 1) {
+          h ^= str.charCodeAt(i);
+          h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+        }
+        return Math.abs(h >>> 0);
+      }
+
+      function opColor(opType) {
+        var idx = hashString(String(opType || "UNKNOWN")) % OP_PALETTE.length;
+        return OP_PALETTE[idx];
+      }
+
+      function engineBorder(engine) {
+        return ENGINE_BORDER[engine] || ENGINE_BORDER.OTHER;
+      }
+
+      function depStyle(kind) {
+        return DEP_STYLES[kind] || DEP_STYLES.other;
+      }
+
+      function depEdgeKey(fromId, toId) {
+        return String(fromId || "") + "->" + String(toId || "");
+      }
+
+      function classifyDependencyEdge(fromEv, toEv) {
+        if (!fromEv || !toEv) {
+          return "other";
+        }
+        if (fromEv.op_type === "OP_SET_FLAG" && toEv.op_type === "OP_WAIT_FLAG") {
+          return "hard_event";
+        }
+        if (
+          fromEv.op_type === "OP_ASCENDC_CROSS_CORE_SET_FLAG" &&
+          toEv.op_type === "OP_ASCENDC_CROSS_CORE_WAIT_FLAG"
+        ) {
+          return "cross_core";
+        }
+        if (toEv.op_type === "OP_PIPE_BARRIER") {
+          return "pipe_barrier";
+        }
+        if (fromEv.op_type === "OP_BARRIER_NOTIFY" && toEv.op_type === "OP_BARRIER_WAIT") {
+          return "barrier_all";
+        }
+        if (toEv.op_type === "OP_SIGNAL_WAIT_CHECK") {
+          return "signal_wait";
+        }
+        return "explicit";
+      }
+
+      function dependencyKind(fromId, toId) {
+        return state.depKindByPair[depEdgeKey(fromId, toId)] || "explicit";
+      }
+
+      function normalizeData(raw) {
+        if (!raw || typeof raw !== "object") {
+          throw new Error("Invalid JSON root.");
+        }
+        if (!Array.isArray(raw.lanes) || !Array.isArray(raw.events)) {
+          throw new Error("JSON must contain arrays: lanes and events.");
+        }
+
+        var events = raw.events.map(function (e) {
+          var remotePe = e.remote_pe;
+          if (remotePe == null && e.params && Object.prototype.hasOwnProperty.call(e.params, "pe")) {
+            remotePe = e.params.pe;
+          }
+          if (remotePe == null && e.params && Object.prototype.hasOwnProperty.call(e.params, "target_pe")) {
+            remotePe = e.params.target_pe;
+          }
+          if (remotePe != null) {
+            var rp = toInt(remotePe, null);
+            if (rp != null) {
+              remotePe = rp;
+            }
+          }
+
+          return {
+            event_id: String(e.event_id || ""),
+            lane_id: String(e.lane_id || ""),
+            engine: String(e.engine || "OTHER").toUpperCase(),
+            op_type: String(e.op_type || "UNKNOWN"),
+            rank: toInt(e.rank, -1),
+            aiv_idx: toInt(e.aiv_idx, -1),
+            kernel_id: String(e.kernel_id || ""),
+            size: toInt(e.size, 0),
+            params: e.params || {},
+            op_id: String(e.op_id || ""),
+            parent_op_id: String(e.parent_op_id || ""),
+            parent_op_type: String(e.parent_op_type || ""),
+            primitive_op_id: String(e.primitive_op_id || e.parent_op_id || ""),
+            primitive_op_type: String(e.primitive_op_type || e.parent_op_type || ""),
+            remote_pe: remotePe,
+            deps: safeArray(e.deps).map(String),
+            start_ns: toInt(e.start_ns, 0),
+            end_ns: toInt(e.end_ns, 0),
+            duration_ns: toInt(e.duration_ns, 0)
+          };
+        });
+        events.sort(function (a, b) {
+          return a.start_ns - b.start_ns || a.end_ns - b.end_ns;
+        });
+
+        var lastEnd = events.length ? events[events.length - 1].end_ns : 0;
+        var totalNs = raw.summary && Number.isFinite(Number(raw.summary.total_time_ns))
+          ? Number(raw.summary.total_time_ns)
+          : lastEnd;
+
+        return {
+          meta: raw.meta || {},
+          summary: raw.summary || {},
+          total_time_ns: totalNs,
+          lanes: raw.lanes.map(function (l) {
+            return {
+              id: String(l.id || ""),
+              label: String(l.label || l.id || ""),
+              rank: toInt(l.rank, -1),
+              aiv_idx: toInt(l.aiv_idx, -1),
+              engine: String(l.engine || "OTHER").toUpperCase()
+            };
+          }),
+          events: events
+        };
+      }
+
+      function engineList(data) {
+        var set = {};
+        data.events.forEach(function (e) { set[e.engine] = true; });
+        if (data.events.some(function (e) { return isFlagSyncOp(e); })) {
+          set.EVENT = true;
+        }
+        return Object.keys(set).sort();
+      }
+
+      function rankList(data) {
+        var set = {};
+        data.events.forEach(function (e) { set[e.rank] = true; });
+        return Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
+      }
+
+      function fillSelect(id, values, allLabel) {
+        var el = byId(id);
+        el.innerHTML = "";
+        var all = document.createElement("option");
+        all.value = "ALL";
+        all.textContent = allLabel;
+        el.appendChild(all);
+        values.forEach(function (v) {
+          var opt = document.createElement("option");
+          opt.value = String(v);
+          opt.textContent = String(v);
+          el.appendChild(opt);
+        });
+      }
+
+      function groupKey(rank, aivIdx) {
+        return "r" + rank + ".aiv" + aivIdx;
+      }
+
+      function isFlagSyncOp(ev) {
+        var opType = String(ev && ev.op_type || "");
+        return opType === "OP_SET_FLAG" || opType === "OP_WAIT_FLAG";
+      }
+
+      function isEventTrackKey(trackKey) {
+        return String(trackKey || "").indexOf("__SYNC") >= 0;
+      }
+
+      function baseEngineFromTrackKey(trackKey) {
+        var s = String(trackKey || "");
+        var idx = s.indexOf("__SYNC");
+        if (idx >= 0) {
+          return s.slice(0, idx) || "OTHER";
+        }
+        return s || "OTHER";
+      }
+
+      function displayTrackForEvent(ev) {
+        var baseEngine = String(ev.engine || "OTHER").toUpperCase();
+        if (isFlagSyncOp(ev)) {
+          // EVENT lane itself is already a pure sync lane, avoid EVENT.sync.
+          if (baseEngine === "EVENT") {
+            return "EVENT";
+          }
+          return baseEngine + "__SYNC";
+        }
+        return baseEngine;
+      }
+
+      function trackLabel(trackKey) {
+        if (isEventTrackKey(trackKey)) {
+          return baseEngineFromTrackKey(trackKey) + ".sync";
+        }
+        return String(trackKey || "OTHER");
+      }
+
+      function trackSortOrder(trackKey) {
+        var base = baseEngineFromTrackKey(trackKey);
+        var sub = isEventTrackKey(trackKey) ? 1 : 0;
+        return engineOrder(base) * 2 + sub;
+      }
+
+      function matchesEngineFilter(ev, engineFilter) {
+        if (engineFilter === "ALL") {
+          return true;
+        }
+        if (isFlagSyncOp(ev)) {
+          return engineFilter === ev.engine || engineFilter === "EVENT";
+        }
+        return ev.engine === engineFilter;
+      }
+
+      function engineOrder(engine) {
+        var table = {
+          "AIC": 0,
+          "AIV": 1,
+          "MTE1": 2,
+          "MTE2": 3,
+          "MTE3": 4,
+          "MTE": 5,
+          "SCALAR": 6,
+          "EVENT": 7,
+          "PIPE": 8,
+          "RDMA": 9,
+          "SDMA": 10,
+          "OTHER": 11
+        };
+        return table.hasOwnProperty(engine) ? table[engine] : 99;
+      }
+
+      function buildGroups(data, events) {
+        var groups = {};
+
+        data.lanes.forEach(function (lane) {
+          var key = groupKey(lane.rank, lane.aiv_idx);
+          if (!groups[key]) {
+            groups[key] = {
+              key: key,
+              rank: lane.rank,
+              aiv_idx: lane.aiv_idx,
+              event_count: 0,
+              busy: 0,
+              engine_set: {},
+              engine_events: {},
+              events: []
+            };
+          }
+          groups[key].engine_set[lane.engine] = true;
+        });
+
+        events.forEach(function (e) {
+          var key = groupKey(e.rank, e.aiv_idx);
+          if (!groups[key]) {
+            groups[key] = {
+              key: key,
+              rank: e.rank,
+              aiv_idx: e.aiv_idx,
+              event_count: 0,
+              busy: 0,
+              engine_set: {},
+              engine_events: {},
+              events: []
+            };
+          }
+          var g = groups[key];
+          g.engine_set[e.engine] = true;
+          g.event_count += 1;
+          g.busy += Math.max(0, e.duration_ns);
+          g.events.push(e);
+          if (!g.engine_events[e.engine]) {
+            g.engine_events[e.engine] = [];
+          }
+          g.engine_events[e.engine].push(e);
+        });
+
+        return groups;
+      }
+
+      function matchesFilter(e, f) {
+        if (f.rank !== "ALL" && String(e.rank) !== f.rank) {
+          return false;
+        }
+        if (!matchesEngineFilter(e, f.engine)) {
+          return false;
+        }
+        if (f.keyword) {
+          var hay = (e.event_id + " " + e.op_type + " " + e.lane_id + " " + e.kernel_id).toLowerCase();
+          if (hay.indexOf(f.keyword) === -1) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function windowRange(events, fallbackEndNs) {
+        if (!events || !events.length) {
+          var endNs = Math.max(1, Number(fallbackEndNs) || 1);
+          return { start: 0, end: endNs, span: endNs };
+        }
+        var minStart = events[0].start_ns;
+        var maxEnd = events[0].end_ns;
+        events.forEach(function (e) {
+          minStart = Math.min(minStart, e.start_ns);
+          maxEnd = Math.max(maxEnd, e.end_ns);
+        });
+        if (!Number.isFinite(minStart)) {
+          minStart = 0;
+        }
+        if (!Number.isFinite(maxEnd)) {
+          maxEnd = Math.max(1, Number(fallbackEndNs) || 1);
+        }
+        if (maxEnd <= minStart) {
+          maxEnd = minStart + 1;
+        }
+        return {
+          start: minStart,
+          end: maxEnd,
+          span: maxEnd - minStart
+        };
+      }
+
+      function buildScaleRuler(range, pxPerNs) {
+        var win = byId("scaleWindow");
+        var ruler = byId("scaleRuler");
+        var label = byId("scaleRulerLabel");
+        if (!win || !ruler || !label) {
+          return;
+        }
+        win.textContent =
+          "Window: " + formatNsCompact(range.start) + " -> " + formatNsCompact(range.end) +
+          " (span " + formatNsCompact(range.span) + ")";
+        var rulerNs = niceStep(Math.max(1, RULER_TARGET_PX / Math.max(0.000001, pxPerNs)));
+        var rulerPx = Math.max(72, Math.round(rulerNs * pxPerNs));
+        ruler.style.width = rulerPx + "px";
+        ruler.style.minWidth = rulerPx + "px";
+        label.textContent = formatNsCompact(rulerNs);
+      }
+
+      function buildTimelineWidth(range, pxPerNs) {
+        return Math.max(420, Math.ceil(Math.max(1, range.span) * pxPerNs));
+      }
+
+      function renderMeta(data, groupsN, eventsN) {
+        var meta = data.meta || {};
+        var summary = data.summary || {};
+        byId("metaGrid").innerHTML = [
+          "<div class='meta-source'>Source<span class='v'>" + (meta.source_pb || "-") + "</span></div>",
+          "<div>Total(ns)<span class='v'>" + (data.total_time_ns || 0) + "</span></div>",
+          "<div>Critical(ns)<span class='v'>" + (summary.critical_path_ns || data.total_time_ns || 0) + "</span></div>",
+          "<div>Events<span class='v'>" + (summary.event_count || data.events.length) + "</span></div>",
+          "<div>Visible<span class='v'>" + eventsN + " ev / " + groupsN + " groups</span></div>"
+        ].join("");
+      }
+
+      function renderOpLegend(events) {
+        var counts = {};
+        events.forEach(function (e) {
+          counts[e.op_type] = (counts[e.op_type] || 0) + 1;
+        });
+        var pairs = Object.keys(counts).map(function (k) {
+          return [k, counts[k]];
+        });
+        pairs.sort(function (a, b) { return b[1] - a[1]; });
+        pairs = pairs.slice(0, 16);
+        var html = pairs.map(function (kv) {
+          var op = kv[0];
+          var n = kv[1];
+          return "<span class='chip'><i style='background:" + opColor(op) + "'></i>" + op + " (" + n + ")</span>";
+        }).join("");
+        byId("opLegend").innerHTML = html || "<span class='chip'>No visible ops</span>";
+      }
+
+      function buildDependencyIndex(events) {
+        var inMap = {};
+        var outMap = {};
+        var kindMap = {};
+
+        events.forEach(function (e) {
+          inMap[e.event_id] = [];
+          outMap[e.event_id] = [];
+        });
+
+        events.forEach(function (e) {
+          e.deps.forEach(function (depId) {
+            var fromEv = state.eventById[depId];
+            if (!fromEv) {
+              return;
+            }
+            inMap[e.event_id].push(depId);
+            outMap[depId].push(e.event_id);
+            var kind = classifyDependencyEdge(fromEv, e);
+            kindMap[depEdgeKey(depId, e.event_id)] = kind;
+          });
+        });
+
+        state.inDepsById = inMap;
+        state.outDepsById = outMap;
+        state.depKindByPair = kindMap;
+      }
+
+      function buildEventMap(events) {
+        var map = {};
+        events.forEach(function (e) { map[e.event_id] = e; });
+        state.eventById = map;
+        buildDependencyIndex(events);
+      }
+
+      function detailEvent() {
+        if (state.selectedEventId && state.eventById[state.selectedEventId]) {
+          return state.eventById[state.selectedEventId];
+        }
+        if (state.hoverEventId && state.eventById[state.hoverEventId]) {
+          return state.eventById[state.hoverEventId];
+        }
+        return null;
+      }
+
+      function setDetailMode(mode) {
+        state.detailMode = mode;
+        var visualBtn = byId("detailVisualBtn");
+        var jsonBtn = byId("detailJsonBtn");
+        var visual = byId("detailVisual");
+        var json = byId("detailJsonBox");
+        if (mode === "json") {
+          visual.classList.add("hidden");
+          json.classList.remove("hidden");
+          visualBtn.classList.remove("active");
+          jsonBtn.classList.add("active");
+        } else {
+          json.classList.add("hidden");
+          visual.classList.remove("hidden");
+          jsonBtn.classList.remove("active");
+          visualBtn.classList.add("active");
+        }
+      }
+
+      function setText(id, text) {
+        var el = byId(id);
+        if (!el) {
+          return;
+        }
+        el.textContent = String(text);
+      }
+
+      function safeText(v, fallback) {
+        var s = String(v == null ? "" : v);
+        if (!s || s === "undefined" || s === "null") {
+          return fallback || "-";
+        }
+        return s;
+      }
+
+      function formatLocalRemote(ev) {
+        var local = "R" + ev.rank;
+        if (ev.remote_pe == null || ev.remote_pe === "") {
+          if (
+            ev.op_type === "OP_SIGNAL_WAIT_CHECK" &&
+            ev.params &&
+            ev.params.sig_owner_pe != null
+          ) {
+            return local + " -> PE" + ev.params.sig_owner_pe + " (flag-owner)";
+          }
+          return local + " -> local";
+        }
+        return local + " -> PE" + ev.remote_pe;
+      }
+
+      function looksLikeAddressKey(key) {
+        var k = String(key || "").toLowerCase();
+        return (
+          k === "addr" ||
+          k === "offset" ||
+          k === "sig_offset" ||
+          k === "src" ||
+          k === "dst" ||
+          k === "ptr" ||
+          k === "base" ||
+          k === "sig_addr" ||
+          k === "resolved_addr" ||
+          k.indexOf("address") >= 0 ||
+          /_addr$/.test(k) ||
+          /_offset$/.test(k) ||
+          /_ptr$/.test(k) ||
+          /_base$/.test(k)
+        );
+      }
+
+      function toHexString(v) {
+        if (typeof v === "number" && Number.isFinite(v) && Math.floor(v) === v && v >= 0) {
+          return "0x" + v.toString(16);
+        }
+        if (typeof v === "string") {
+          var t = v.trim();
+          if (/^0x[0-9a-f]+$/i.test(t)) {
+            return "0x" + t.slice(2).toLowerCase();
+          }
+          if (/^[0-9]+$/.test(t)) {
+            var n = Number(t);
+            if (Number.isSafeInteger(n)) {
+              return "0x" + n.toString(16);
+            }
+          }
+        }
+        return v;
+      }
+
+      function formatParamsForDisplay(value, key) {
+        if (Array.isArray(value)) {
+          return value.map(function (item) {
+            return formatParamsForDisplay(item, key);
+          });
+        }
+        if (value && typeof value === "object") {
+          var out = {};
+          Object.keys(value).forEach(function (k) {
+            out[k] = formatParamsForDisplay(value[k], k);
+          });
+          return out;
+        }
+        if (looksLikeAddressKey(key)) {
+          return toHexString(value);
+        }
+        return value;
+      }
+
+      function ensureDepOverlay() {
+        var wrap = byId("lanesWrap");
+        if (!wrap) {
+          return null;
+        }
+        var svg = wrap.querySelector("svg.dep-overlay");
+        if (!svg) {
+          svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("class", "dep-overlay");
+          wrap.appendChild(svg);
+        }
+        var width = Math.max(wrap.scrollWidth, wrap.clientWidth);
+        var height = Math.max(wrap.scrollHeight, wrap.clientHeight);
+        svg.setAttribute("width", String(width));
+        svg.setAttribute("height", String(height));
+        // Keep SVG user-space 1:1 with timeline content size.
+        svg.style.width = width + "px";
+        svg.style.height = height + "px";
+        svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+        return svg;
+      }
+
+      function resetDepOverlay(svg) {
+        if (!svg) {
+          return;
+        }
+        svg.innerHTML = "";
+        var defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+        DEP_KIND_ORDER.forEach(function (kind) {
+          var style = depStyle(kind);
+          var marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+          var head = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          marker.setAttribute("id", "depArrowHead-" + kind);
+          marker.setAttribute("markerWidth", "7.4");
+          marker.setAttribute("markerHeight", "7.4");
+          marker.setAttribute("refX", "6.6");
+          marker.setAttribute("refY", "3.7");
+          marker.setAttribute("orient", "auto-start-reverse");
+          marker.setAttribute("markerUnits", "userSpaceOnUse");
+          head.setAttribute("d", "M0,0 L7.4,3.7 L0,7.4 z");
+          head.setAttribute("fill", style.color);
+          marker.appendChild(head);
+          defs.appendChild(marker);
+        });
+        svg.appendChild(defs);
+      }
+
+      function updateDepActiveStyle(currentEventId) {
+        void currentEventId;
+        var links = document.querySelectorAll("#dDepsIn .dep-link, #dDepsOut .dep-link");
+        links.forEach(function (el) {
+          var active = (
+            !!state.depFromId &&
+            el.dataset.fromId === state.depFromId &&
+            el.dataset.toId === state.depToId
+          );
+          el.classList.toggle("active", active);
+        });
+      }
+
+      function collectCurrentDependencyEdges(currentEventId) {
+        var edges = [];
+        var seen = {};
+
+        function pushEdge(fromId, toId) {
+          if (!fromId || !toId) {
+            return;
+          }
+          var kind = dependencyKind(fromId, toId);
+          var key = depEdgeKey(fromId, toId);
+          if (seen[key]) {
+            return;
+          }
+          seen[key] = true;
+          edges.push({ from_id: fromId, to_id: toId, kind: kind });
+        }
+
+        // Keep previous behavior: only render dependency edge after explicit click.
+        if (
+          state.depFromId &&
+          state.depToId &&
+          (state.depFromId === currentEventId || state.depToId === currentEventId)
+        ) {
+          pushEdge(state.depFromId, state.depToId);
+        }
+        return edges;
+      }
+
+      function makeCurvePath(fromX, fromY, toX, toY) {
+        var delta = Math.max(42, Math.abs(toX - fromX) * 0.42);
+        var c1x = fromX + delta;
+        var c2x = toX - delta;
+        if (toX < fromX) {
+          c1x = fromX + 28;
+          c2x = toX + 28;
+        }
+        return "M" + fromX + "," + fromY + " C" + c1x + "," + fromY + " " + c2x + "," + toY + " " + toX + "," + toY;
+      }
+
+      function boxInWrap(el, wrap) {
+        var wrapRect = wrap.getBoundingClientRect();
+        var elRect = el.getBoundingClientRect();
+        var x = (elRect.left - wrapRect.left) + wrap.scrollLeft;
+        var y = (elRect.top - wrapRect.top) + wrap.scrollTop;
+        var width = elRect.width || 0;
+        var height = elRect.height || 0;
+        return { x: x, y: y, width: width, height: height };
+      }
+
+      function drawDependencyEdge(svg, wrap, edge, focused) {
+        var fromBar = state.eventBarById[edge.from_id];
+        var toBar = state.eventBarById[edge.to_id];
+        if (!fromBar || !toBar) {
+          return;
+        }
+        var fromBox = boxInWrap(fromBar, wrap);
+        var toBox = boxInWrap(toBar, wrap);
+
+        var fromLeft = fromBox.x;
+        var fromRight = fromBox.x + fromBox.width;
+        var toLeft = toBox.x;
+        var toRight = toBox.x + toBox.width;
+        var fromCenterX = fromLeft + (fromBox.width * 0.5);
+        var toCenterX = toLeft + (toBox.width * 0.5);
+
+        // Anchor on box borders only, never on box center.
+        // Always point to target "start edge" (left-to-right => left edge, right-to-left => right edge).
+        var fromX;
+        var toX;
+        if (toCenterX >= fromCenterX) {
+          fromX = fromRight;
+          toX = toLeft;
+        } else {
+          fromX = fromLeft;
+          toX = toRight;
+        }
+
+        var fromY = fromBox.y + (fromBox.height * 0.5);
+        var toY = toBox.y + (toBox.height * 0.5);
+        var d = makeCurvePath(fromX, fromY, toX, toY);
+        var style = depStyle(edge.kind);
+
+        if (focused) {
+          var glow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          glow.setAttribute("d", d);
+          glow.setAttribute("fill", "none");
+          glow.setAttribute("stroke", style.color);
+          glow.setAttribute("stroke-opacity", "0.22");
+          glow.setAttribute("stroke-width", String(style.width + 3));
+          glow.setAttribute("stroke-linecap", "round");
+          if (style.dash !== "0") {
+            glow.setAttribute("stroke-dasharray", style.dash);
+          }
+          svg.appendChild(glow);
+        }
+
+        var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", d);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", style.color);
+        path.setAttribute("stroke-width", String(style.width + (focused ? 0.75 : 0)));
+        path.setAttribute("stroke-opacity", focused ? "1" : "0.88");
+        path.setAttribute("stroke-linecap", "round");
+        if (style.dash !== "0") {
+          path.setAttribute("stroke-dasharray", style.dash);
+        }
+        path.setAttribute("marker-end", "url(#depArrowHead-" + edge.kind + ")");
+        svg.appendChild(path);
+
+        if (focused) {
+          var sourceDot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          sourceDot.setAttribute("cx", String(fromX));
+          sourceDot.setAttribute("cy", String(fromY));
+          sourceDot.setAttribute("r", "2.8");
+          sourceDot.setAttribute("fill", style.color);
+          sourceDot.setAttribute("stroke", "#ffffff");
+          sourceDot.setAttribute("stroke-width", "1");
+          svg.appendChild(sourceDot);
+        }
+      }
+
+      function renderDependencyArrow() {
+        var svg = ensureDepOverlay();
+        var wrap = byId("lanesWrap");
+        if (!svg || !wrap) {
+          return;
+        }
+        resetDepOverlay(svg);
+        var ev = detailEvent();
+        if (!ev) {
+          return;
+        }
+        var edges = collectCurrentDependencyEdges(ev.event_id);
+        if (!edges.length) {
+          return;
+        }
+
+        edges.sort(function (a, b) {
+          var aFocus = (a.from_id === state.depFromId && a.to_id === state.depToId) ? 1 : 0;
+          var bFocus = (b.from_id === state.depFromId && b.to_id === state.depToId) ? 1 : 0;
+          return aFocus - bFocus;
+        });
+        edges.forEach(function (edge) {
+          var focused = edge.from_id === state.depFromId && edge.to_id === state.depToId;
+          drawDependencyEdge(svg, wrap, edge, focused);
+        });
+      }
+
+      function renderDepList(depIds, currentEventId, boxId, direction) {
+        var box = byId(boxId);
+        box.innerHTML = "";
+        var shown = 0;
+        if (!depIds || !depIds.length) {
+          var none = document.createElement("span");
+          none.className = "dep-item";
+          none.textContent = "none";
+          box.appendChild(none);
+          return;
+        }
+
+        depIds.forEach(function (otherId) {
+          var fromId = direction === "in" ? otherId : currentEventId;
+          var toId = direction === "in" ? currentEventId : otherId;
+          var kind = dependencyKind(fromId, toId);
+          var style = depStyle(kind);
+          var depEv = state.eventById[otherId] || null;
+          var primitive = depEv ? safeText(depEv.primitive_op_type || depEv.parent_op_type, "-") : "-";
+          var opType = depEv ? safeText(depEv.op_type, "-") : "-";
+          var localRemote = depEv ? formatLocalRemote(depEv) : "-";
+
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "dep-item dep-link";
+          btn.dataset.fromId = fromId;
+          btn.dataset.toId = toId;
+          btn.style.borderColor = style.color;
+          btn.textContent =
+            otherId +
+            " • " + style.label +
+            (primitive !== "-" ? " • " + primitive : "") +
+            (localRemote !== "-" ? " • " + localRemote : "");
+          btn.title = depEv
+            ? otherId + " | type=" + style.label + " | op=" + opType + " | primitive=" + primitive + " | " + localRemote
+            : otherId + " | event not found in current data";
+
+          btn.addEventListener("click", function (ev) {
+            if (!state.data) {
+              return;
+            }
+            if (ev.metaKey || ev.ctrlKey || ev.shiftKey) {
+              state.selectedEventId = otherId;
+              state.hoverEventId = null;
+              state.depFromId = null;
+              state.depToId = null;
+              render(state.data);
+              return;
+            }
+
+            if (state.depFromId === fromId && state.depToId === toId) {
+              state.depFromId = null;
+              state.depToId = null;
+            } else {
+              state.depFromId = fromId;
+              state.depToId = toId;
+            }
+            updateDepActiveStyle(currentEventId);
+            renderDependencyArrow();
+          });
+          box.appendChild(btn);
+          shown += 1;
+        });
+        if (!shown) {
+          var hidden = document.createElement("span");
+          hidden.className = "dep-item";
+          hidden.textContent = "none";
+          box.appendChild(hidden);
+        }
+        updateDepActiveStyle(currentEventId);
+      }
+
+      function renderDetail(ev, windowSpanNs, windowStartNs) {
+        var spanNs = Math.max(1, Number(windowSpanNs) || 1);
+        var startNs = Number(windowStartNs) || 0;
+        var hint = byId("detailHint");
+        if (!ev) {
+          hint.textContent = "Hover event bar for preview. Click bar to pin/unpin.";
+          setText("dEventId", "-");
+          setText("dOpType", "-");
+          setText("dLaneId", "-");
+          setText("dEngine", "-");
+          setText("dRankAiv", "-");
+          setText("dLocalRemote", "-");
+          setText("dPrimitive", "-");
+          setText("dStartEnd", "-");
+          setText("dDuration", "-");
+          setText("dMiniText", "-");
+          setText("dDepExplain", "Deps are scheduler constraints, not parent-child relation.");
+          state.depFromId = null;
+          state.depToId = null;
+          renderDepList([], "", "dDepsIn", "in");
+          renderDepList([], "", "dDepsOut", "out");
+          renderDependencyArrow();
+          byId("dParams").textContent = "{}";
+          byId("dPrimitiveParams").textContent = "{}";
+          byId("detailJsonBox").textContent = "Click an event bar to inspect details.";
+          byId("dMiniBar").style.width = "0";
+          byId("dMiniBar").style.left = "0";
+          return;
+        }
+
+        hint.textContent = state.selectedEventId
+          ? "Pinned on " + state.selectedEventId + ". Click same bar again to unpin."
+          : "Previewing " + ev.event_id + " (not pinned).";
+
+        var params = ev.params || {};
+        var primitiveParams = (params && typeof params.primitive_params === "object") ? params.primitive_params : {};
+        var primitiveOp = safeText(ev.primitive_op_type || ev.parent_op_type, "-");
+        var opTypeView = ev.op_type;
+        if (/_PH$/.test(ev.op_type) && primitiveOp !== "-") {
+          opTypeView += " <- " + primitiveOp;
+        }
+
+        setText("dEventId", ev.event_id);
+        setText("dOpType", opTypeView);
+        setText("dLaneId", ev.lane_id);
+        setText("dEngine", ev.engine);
+        setText("dRankAiv", ev.rank + " / " + ev.aiv_idx);
+        setText("dLocalRemote", formatLocalRemote(ev));
+        setText(
+          "dPrimitive",
+          primitiveOp +
+          " (" + safeText(ev.parent_op_id, "-") + ")"
+        );
+        setText("dStartEnd", ev.start_ns + " / " + ev.end_ns);
+        setText("dDuration", ev.duration_ns);
+
+        var leftPct = ((ev.start_ns - startNs) / spanNs) * 100;
+        var widthPct = (ev.duration_ns / spanNs) * 100;
+        widthPct = Math.max(1.5, widthPct);
+        var bar = byId("dMiniBar");
+        var clampedLeft = clamp(leftPct, 0, 98);
+        bar.style.left = clampedLeft + "%";
+        bar.style.width = Math.min(100 - clampedLeft, Math.max(0.5, widthPct)) + "%";
+        bar.style.background = opColor(ev.op_type);
+        bar.style.borderColor = engineBorder(ev.engine);
+        setText(
+          "dMiniText",
+          ev.start_ns + "ns -> " + ev.end_ns + "ns / window " + startNs + "ns -> " + (startNs + spanNs) + "ns"
+        );
+
+        var inDeps = state.inDepsById[ev.event_id] || safeArray(ev.deps);
+        var outDeps = state.outDepsById[ev.event_id] || [];
+        setText(
+          "dDepExplain",
+          "Click dependency chip to draw one edge; Cmd/Ctrl+Click to jump."
+        );
+        if (
+          state.depFromId &&
+          state.depToId &&
+          state.depFromId !== ev.event_id &&
+          state.depToId !== ev.event_id
+        ) {
+          state.depFromId = null;
+          state.depToId = null;
+        }
+        renderDepList(inDeps, ev.event_id, "dDepsIn", "in");
+        renderDepList(outDeps, ev.event_id, "dDepsOut", "out");
+
+        byId("dParams").textContent = JSON.stringify(formatParamsForDisplay(params || {}, ""), null, 2);
+        byId("dPrimitiveParams").textContent = JSON.stringify(formatParamsForDisplay(primitiveParams || {}, ""), null, 2);
+        byId("detailJsonBox").textContent = JSON.stringify(ev, null, 2);
+        renderDependencyArrow();
+      }
+
+      function render(data) {
+        var wrap = byId("lanesWrap");
+        var prevPxPerNs = Math.max(0.000001, state.zoom.pxPerNs || 1);
+        var anchorNs = wrap ? (wrap.scrollLeft / prevPxPerNs) : 0;
+        var maxGroups = Math.max(10, toInt(byId("maxLaneInput").value, 180));
+        var hideEmpty = byId("hideEmptyToggle").value === "1";
+        var filters = {
+          rank: byId("rankFilter").value,
+          engine: byId("engineFilter").value,
+          keyword: String(byId("keywordFilter").value || "").trim().toLowerCase()
+        };
+
+        var filteredEvents = data.events.filter(function (e) {
+          return matchesFilter(e, filters);
+        });
+
+        var groupMap = buildGroups(data, filteredEvents);
+        var groups = Object.keys(groupMap).map(function (k) { return groupMap[k]; });
+
+        if (hideEmpty) {
+          groups = groups.filter(function (g) { return g.event_count > 0; });
+        }
+        groups.sort(function (a, b) {
+          if (a.rank !== b.rank) return a.rank - b.rank;
+          if (a.aiv_idx !== b.aiv_idx) return a.aiv_idx - b.aiv_idx;
+          return a.key.localeCompare(b.key);
+        });
+        groups = groups.slice(0, maxGroups);
+
+        var groupSet = {};
+        groups.forEach(function (g) { groupSet[g.key] = true; });
+        var visibleEvents = filteredEvents.filter(function (e) {
+          return !!groupSet[groupKey(e.rank, e.aiv_idx)];
+        });
+        var range = windowRange(visibleEvents, data.total_time_ns || 1);
+        var pxPerNs = resolvePxPerNs(range.span);
+        updateZoomMeta(range.span);
+        buildEventMap(data.events);
+        if (state.selectedEventId && !state.eventById[state.selectedEventId]) {
+          state.selectedEventId = null;
+        }
+        if (state.hoverEventId && !state.eventById[state.hoverEventId]) {
+          state.hoverEventId = null;
+        }
+
+        var width = buildTimelineWidth(range, pxPerNs);
+        buildScaleRuler(range, pxPerNs);
+        wrap.innerHTML = "";
+        state.eventBarById = {};
+
+        groups.forEach(function (group) {
+          var displayEngineEvents = {};
+
+          (group.events || []).forEach(function (e) {
+            var trackKey = displayTrackForEvent(e);
+            if (!displayEngineEvents[trackKey]) {
+              displayEngineEvents[trackKey] = [];
+            }
+            displayEngineEvents[trackKey].push(e);
+          });
+
+          var engines = Object.keys(displayEngineEvents).sort(function (a, b) {
+            return trackSortOrder(a) - trackSortOrder(b) || a.localeCompare(b);
+          });
+          if (filters.engine !== "ALL") {
+            engines = engines.filter(function (trackKey) {
+              if (trackKey === filters.engine) {
+                return true;
+              }
+              if (isEventTrackKey(trackKey)) {
+                return baseEngineFromTrackKey(trackKey) === filters.engine || filters.engine === "EVENT";
+              }
+              return false;
+            });
+          }
+          if (hideEmpty) {
+            engines = engines.filter(function (en) {
+              var rows = displayEngineEvents[en] || [];
+              return rows.length > 0;
+            });
+          }
+          if (!engines.length) {
+            return;
+          }
+
+          var row = document.createElement("div");
+          row.className = "group-row";
+
+          var label = document.createElement("div");
+          label.className = "group-label";
+          label.innerHTML =
+            "R" + group.rank + " / AIV" + group.aiv_idx +
+            "<span class='sub'>" + group.key + " | " + group.event_count + " ev | busy " + formatNsCompact(group.busy) + " | lanes " + engines.length + "</span>";
+
+          var body = document.createElement("div");
+          body.className = "group-body";
+          body.style.width = (width + 70) + "px";
+
+          engines.forEach(function (engine) {
+            var engineRow = document.createElement("div");
+            engineRow.className = "engine-row";
+            if (isEventTrackKey(engine)) {
+              engineRow.classList.add("event-subrow");
+            }
+
+            var engineTag = document.createElement("div");
+            engineTag.className = "engine-tag";
+            engineTag.textContent = trackLabel(engine);
+            if (isEventTrackKey(engine)) {
+              engineTag.style.color = engineBorder("EVENT");
+              engineTag.style.borderColor = engineBorder("EVENT");
+            } else {
+              engineTag.style.color = engineBorder(engine);
+              engineTag.style.borderColor = engineBorder(engine);
+            }
+
+            var track = document.createElement("div");
+            track.className = "engine-track";
+            track.style.width = width + "px";
+
+            var engineEvents = displayEngineEvents[engine] || [];
+            engineEvents.forEach(function (e) {
+              var bar = document.createElement("div");
+              bar.className = "event-bar";
+              if (isFlagSyncOp(e)) {
+                bar.classList.add("sync-flag");
+              }
+              if (isEventTrackKey(engine)) {
+                bar.classList.add("flag-mirror");
+              }
+              bar.dataset.eventId = e.event_id;
+              if (state.selectedEventId === e.event_id) {
+                bar.dataset.selected = "1";
+              }
+              bar.style.background = opColor(e.op_type);
+              bar.style.borderColor = engineBorder(e.engine);
+              bar.style.left = Math.max(0, (e.start_ns - range.start) * pxPerNs) + "px";
+              var minWidth = isFlagSyncOp(e) ? MIN_SYNC_BAR_WIDTH_PX : MIN_BAR_WIDTH_PX;
+              bar.style.width = Math.max(minWidth, (e.end_ns - e.start_ns) * pxPerNs) + "px";
+              if (isFlagSyncOp(e)) {
+                bar.style.opacity = "0.97";
+              }
+              var titleSuffix = isEventTrackKey(engine) ? " | sync sublane" : "";
+              bar.title = e.event_id + " | " + e.op_type + " | " + e.start_ns + "-" + e.end_ns + "ns" + titleSuffix;
+              state.eventBarById[e.event_id] = bar;
+
+              bar.addEventListener("mouseenter", function () {
+                state.hoverEventId = e.event_id;
+                renderDetail(detailEvent(), range.span, range.start);
+              });
+              bar.addEventListener("mouseleave", function () {
+                state.hoverEventId = null;
+                renderDetail(detailEvent(), range.span, range.start);
+              });
+              bar.addEventListener("click", function () {
+                if (state.selectedEventId === e.event_id) {
+                  state.selectedEventId = null;
+                } else {
+                  state.selectedEventId = e.event_id;
+                }
+                render(data);
+              });
+              track.appendChild(bar);
+            });
+
+            engineRow.appendChild(engineTag);
+            engineRow.appendChild(track);
+            body.appendChild(engineRow);
+          });
+
+          row.appendChild(label);
+          row.appendChild(body);
+          wrap.appendChild(row);
+        });
+
+        renderMeta(data, groups.length, visibleEvents.length);
+        renderOpLegend(visibleEvents);
+        state.renderStats = {
+          totalNs: range.span || 0,
+          filteredEvents: filteredEvents.length,
+          renderedEvents: visibleEvents.length,
+          renderedGroups: groups.length
+        };
+        updateToolbarSummary();
+        byId("statusText").textContent =
+          "Loaded. window=" + formatNsCompact(range.start) + " -> " + formatNsCompact(range.end) +
+          ", filtered_events=" + filteredEvents.length +
+          ", rendered_events=" + visibleEvents.length + ", rendered_groups=" + groups.length +
+          ", scale=1ns:" + state.zoom.pxPerNs.toFixed(5) + "px.";
+        var nextScrollLeft = Math.max(0, Math.round(anchorNs * pxPerNs));
+        wrap.scrollLeft = nextScrollLeft;
+        renderDetail(detailEvent(), range.span, range.start);
+        renderDependencyArrow();
+        updateStickyLayout();
+      }
+
+      function initSelectors(data) {
+        fillSelect("rankFilter", rankList(data), "ALL ranks");
+        fillSelect("engineFilter", engineList(data), "ALL engines");
+      }
+
+      function bindReRender(handler) {
+        ["rankFilter", "engineFilter", "keywordFilter", "zoomRange", "maxLaneInput", "hideEmptyToggle"].forEach(function (id) {
+          byId(id).addEventListener("input", handler);
+          byId(id).addEventListener("change", handler);
+        });
+      }
+
+      function loadFromObject(obj) {
+        var data = normalizeData(obj);
+        state.data = data;
+        state.eventById = {};
+        state.inDepsById = {};
+        state.outDepsById = {};
+        state.depKindByPair = {};
+        state.eventBarById = {};
+        state.selectedEventId = null;
+        state.hoverEventId = null;
+        state.depFromId = null;
+        state.depToId = null;
+        initSelectors(data);
+        render(data);
+      }
+
+      function loadFromText(text) {
+        try {
+          loadFromObject(JSON.parse(text));
+        } catch (err) {
+          byId("statusText").textContent = "Load failed: " + err.message;
+        }
+      }
+
+      function loadDefaultFile() {
+        var idx = 0;
+        function tryNext() {
+          if (idx >= DEFAULT_FILES.length) {
+            byId("statusText").textContent =
+              "Default load failed for " + DEFAULT_FILES.join(", ") + ". Use Load JSON picker.";
+            return;
+          }
+          var file = DEFAULT_FILES[idx++];
+          fetch(file)
+            .then(function (resp) {
+              if (!resp.ok) {
+                throw new Error("Cannot fetch " + file);
+              }
+              return resp.text();
+            })
+            .then(function (text) {
+              loadFromText(text);
+              byId("statusText").textContent += " default_file=" + file;
+            })
+            .catch(function () {
+              tryNext();
+            });
+        }
+        tryNext();
+      }
+
+      function main() {
+        var lanesWrap = byId("lanesWrap");
+
+        function zoomBy(ratio) {
+          setZoomFactor(readZoomFactor() * ratio);
+          if (state.data) {
+            render(state.data);
+          } else {
+            updateZoomMeta(0);
+          }
+        }
+
+        byId("jsonFile").addEventListener("change", function (ev) {
+          var file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () { loadFromText(String(reader.result || "")); };
+          reader.onerror = function () { byId("statusText").textContent = "Read file failed."; };
+          reader.readAsText(file);
+        });
+
+        byId("reloadBtn").addEventListener("click", loadDefaultFile);
+        byId("toolbarToggleBtn").addEventListener("click", function () {
+          setToolbarCollapsed(!state.toolbarCollapsed);
+        });
+        byId("zoomOutBtn").addEventListener("click", function () { zoomBy(0.8); });
+        byId("zoomInBtn").addEventListener("click", function () { zoomBy(1.25); });
+        byId("zoomFitBtn").addEventListener("click", function () {
+          setZoomFactor(1);
+          if (state.data) {
+            render(state.data);
+          } else {
+            updateZoomMeta(0);
+          }
+        });
+        byId("detailVisualBtn").addEventListener("click", function () { setDetailMode("visual"); });
+        byId("detailJsonBtn").addEventListener("click", function () { setDetailMode("json"); });
+        bindReRender(function () {
+          if (state.data) {
+            render(state.data);
+          }
+        });
+
+        lanesWrap.addEventListener("scroll", function () {
+          renderDependencyArrow();
+        });
+        lanesWrap.addEventListener("wheel", function (ev) {
+          if (!(ev.ctrlKey || ev.metaKey)) {
+            return;
+          }
+          ev.preventDefault();
+          zoomBy(ev.deltaY > 0 ? 0.9 : 1.1);
+        }, { passive: false });
+        window.addEventListener("keydown", function (ev) {
+          var tag = (ev.target && ev.target.tagName) ? String(ev.target.tagName).toLowerCase() : "";
+          if (tag === "input" || tag === "textarea" || tag === "select") {
+            return;
+          }
+          if (ev.key === "0") {
+            setZoomFactor(1);
+            if (state.data) render(state.data);
+          } else if (ev.key === "+" || ev.key === "=") {
+            zoomBy(1.2);
+          } else if (ev.key === "-" || ev.key === "_") {
+            zoomBy(0.85);
+          }
+        });
+        window.addEventListener("resize", function () {
+          updateStickyLayout();
+          if (state.data) {
+            render(state.data);
+          }
+          renderDependencyArrow();
+        });
+        updateZoomMeta(0);
+        setToolbarCollapsed(true);
+        setDetailMode("visual");
+        updateStickyLayout();
+        byId("statusText").textContent = "No data loaded. Use Load JSON or click Reload default file.";
+      }
+
+      main();
+    })();
+  </script>
+</body>
+</html>

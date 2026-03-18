@@ -1,0 +1,972 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetiDSL 原语与硬件操作映射总览</title>
+  <style>
+    :root {
+      --bg: #f3f6f8;
+      --ink: #0f1720;
+      --muted: #4b5b6a;
+      --line: #d6e0e8;
+      --card: rgba(255, 255, 255, 0.9);
+      --accent: #0b667f;
+      --accent-2: #e59b23;
+      --shadow: 0 12px 30px rgba(15, 23, 32, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(1400px 600px at -10% -10%, #d3ebf2 0%, transparent 60%),
+        radial-gradient(900px 500px at 110% 0%, #fde9c9 0%, transparent 55%),
+        var(--bg);
+      font-family: "IBM Plex Sans", "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.5;
+    }
+
+    .page {
+      width: min(1400px, 94vw);
+      margin: 30px auto 56px;
+    }
+
+    .hero {
+      background: linear-gradient(130deg, rgba(11, 102, 127, 0.96), rgba(8, 71, 94, 0.96));
+      color: #f7fbfd;
+      border-radius: 22px;
+      padding: 28px 30px 24px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 320px;
+      height: 320px;
+      right: -100px;
+      top: -140px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 70%);
+    }
+
+    .title {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 42px);
+      letter-spacing: 0.4px;
+      line-height: 1.1;
+      position: relative;
+      z-index: 1;
+    }
+
+    .subtitle {
+      margin: 12px 0 0;
+      max-width: 980px;
+      color: rgba(243, 251, 253, 0.93);
+      font-size: 16px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .metrics {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(130px, 1fr));
+      gap: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .metric {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .metric .k {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .metric .v {
+      margin-top: 5px;
+      font-size: 13px;
+      color: rgba(247, 251, 253, 0.9);
+    }
+
+    .section {
+      margin-top: 18px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+      overflow: hidden;
+    }
+
+    .section-head {
+      padding: 14px 18px;
+      background: linear-gradient(90deg, rgba(11, 102, 127, 0.08), rgba(229, 155, 35, 0.08));
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 20px;
+      color: #12313f;
+    }
+
+    .section-head .note {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .table-wrap {
+      overflow: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 980px;
+      font-size: 13px;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      text-align: left;
+      background: #edf4f8;
+      color: #113243;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    tbody td {
+      border-bottom: 1px solid #e8edf1;
+      padding: 9px 12px;
+      vertical-align: top;
+    }
+
+    tbody tr:nth-child(even) {
+      background: rgba(245, 249, 252, 0.55);
+    }
+
+    code {
+      font-family: "IBM Plex Mono", "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 12px;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: rgba(15, 23, 32, 0.08);
+      white-space: nowrap;
+    }
+
+    .chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #113243;
+      background: rgba(11, 102, 127, 0.16);
+      border: 1px solid rgba(11, 102, 127, 0.2);
+      white-space: nowrap;
+    }
+
+    .chip.warn {
+      color: #5f4209;
+      background: rgba(229, 155, 35, 0.18);
+      border-color: rgba(229, 155, 35, 0.28);
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .compact-grid {
+      padding: 14px 16px 16px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(260px, 1fr));
+      gap: 10px;
+    }
+
+    .compact-card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 10px 11px;
+    }
+
+    .compact-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+
+    .compact-count {
+      font-size: 12px;
+      color: #345469;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .compact-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .compact-list code {
+      font-size: 11px;
+    }
+
+    .compact-desc {
+      margin-top: 7px;
+      color: #31495c;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .compact-foot {
+      padding: 0 16px 14px;
+      color: #3f5366;
+      font-size: 12px;
+    }
+
+    .desc {
+      min-width: 420px;
+    }
+
+    .ref {
+      color: #294355;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .ref code {
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .footer {
+      margin-top: 12px;
+      padding: 0 4px;
+      color: #43576a;
+      font-size: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .metrics {
+        grid-template-columns: repeat(2, minmax(120px, 1fr));
+      }
+      .page {
+        margin-top: 16px;
+      }
+    }
+
+    @media (max-width: 1080px) {
+      .compact-grid {
+        grid-template-columns: repeat(2, minmax(240px, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .compact-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <h1 class="title">NetiDSL 原语与硬件操作映射总览</h1>
+      <p class="subtitle">
+        本页基于当前仓库实现整理, 仅包含代码可证实能力。全部内容使用文本与表格呈现, 不使用 Mermaid。
+        用于快速审阅“L2 原语按类分组”和“L2 到 L3 硬件操作映射”。
+      </p>
+      <div class="metrics">
+        <div class="metric"><div class="k">44</div><div class="v">公开原语（__all__）</div></div>
+        <div class="metric"><div class="k">6</div><div class="v">原语类别</div></div>
+        <div class="metric"><div class="k">25</div><div class="v">硬件操作（L3）</div></div>
+        <div class="metric"><div class="k">100%</div><div class="v">原语均有映射说明</div></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>0) PPT 紧凑视图</h2>
+        <span class="note">一屏展示“主要原语 + 分类”, 方便直接截图放到一页 PPT</span>
+      </div>
+      <div class="compact-grid">
+        <article class="compact-card">
+          <div class="compact-top">
+            <span class="chip">RMA / 传输</span>
+            <span class="compact-count">13 total</span>
+          </div>
+          <ul class="compact-list">
+            <li><code>put</code></li><li><code>get</code></li><li><code>put_nbi</code></li><li><code>get_nbi</code></li>
+            <li><code>putmem_signal</code></li><li><code>quiet</code></li><li><code>roce_put_nbi</code></li>
+          </ul>
+          <div class="compact-desc">关键硬件路径: <code>OP_COPY_GM2UB</code> / <code>OP_COPY_UB2GM</code> / <code>OP_RDMA_POST_SEND</code></div>
+        </article>
+
+        <article class="compact-card">
+          <div class="compact-top">
+            <span class="chip">同步 / 屏障</span>
+            <span class="compact-count">10 total</span>
+          </div>
+          <ul class="compact-list">
+            <li><code>barrier_core</code></li><li><code>barrier_all</code></li><li><code>sync_all</code></li>
+            <li><code>pipe_barrier</code></li><li><code>cross_core_set_flag</code></li><li><code>cross_core_wait_flag</code></li>
+            <li><code>cross_rank_sync</code></li>
+          </ul>
+          <div class="compact-desc">关键硬件路径: <code>OP_ASCENDC_SYNCALL</code> / <code>OP_BARRIER_NOTIFY</code> / <code>OP_BARRIER_WAIT</code></div>
+        </article>
+
+        <article class="compact-card">
+          <div class="compact-top">
+            <span class="chip">信号 / 等待</span>
+            <span class="compact-count">6 total</span>
+          </div>
+          <ul class="compact-list">
+            <li><code>signal_set</code></li><li><code>signal_add</code></li><li><code>signal_fetch</code></li>
+            <li><code>signal_wait_until</code></li><li><code>wait_until</code></li><li><code>test</code></li>
+          </ul>
+          <div class="compact-desc">关键硬件路径: <code>OP_GM_STORE</code> / <code>OP_GM_LOAD</code> / <code>OP_SIGNAL_WAIT_CHECK</code></div>
+        </article>
+
+        <article class="compact-card">
+          <div class="compact-top">
+            <span class="chip">地址 / Team</span>
+            <span class="compact-count">5 total</span>
+          </div>
+          <ul class="compact-list">
+            <li><code>peer_ptr</code></li><li><code>team_my_pe</code></li><li><code>team_n_pes</code></li>
+            <li><code>team_translate_pe</code></li><li><code>team_pe_mapping</code></li>
+          </ul>
+          <div class="compact-desc">主要职责: 对称地址翻译与 team 成员映射, 通常不直接产生 L3 硬件事件。</div>
+        </article>
+
+        <article class="compact-card">
+          <div class="compact-top">
+            <span class="chip">GM 标量访问</span>
+            <span class="compact-count">9 total</span>
+          </div>
+          <ul class="compact-list">
+            <li><code>gm_store</code></li><li><code>gm_load</code></li><li><code>cache_line_invalidate</code></li>
+            <li><code>int_p/int_g</code></li><li><code>long_p/long_g</code></li><li><code>float_p/float_g</code></li>
+          </ul>
+          <div class="compact-desc">关键硬件路径: <code>OP_GM_STORE</code> / <code>OP_GM_LOAD</code> / <code>OP_CACHE_LINE_INVALIDATE</code></div>
+        </article>
+
+        <article class="compact-card">
+          <div class="compact-top">
+            <span class="chip">计算阶段</span>
+            <span class="compact-count">1 total</span>
+          </div>
+          <ul class="compact-list">
+            <li><code>compute_stage</code></li>
+          </ul>
+          <div class="compact-desc">按 claim 映射到阶段硬件事实: <code>OP_COPY_GM2L1</code> / <code>OP_COPY_L12L0</code> / <code>OP_FIXPIPE_L0C2GM</code> / <code>OP_COMPUTE_STAGE_PH</code></div>
+        </article>
+      </div>
+      <div class="compact-foot">
+        截图建议: 仅截本节（标题“0) PPT 紧凑视图”到本节底部）, 可在一页内覆盖主要分类与核心原语。
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>1) 原语分类总表</h2>
+        <span class="note">按功能类分组, 覆盖 `netidsl/device/primitives/__init__.py` 导出的全部接口</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>类别</th>
+              <th>原语列表</th>
+              <th>数量</th>
+              <th>主实现文件</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td>
+                <code>put</code>, <code>get</code>, <code>put_nbi</code>, <code>get_nbi</code>,
+                <code>putmem_signal</code>, <code>putmem_signal_nbi</code>, <code>quiet</code>,
+                <code>sdma_put_nbi</code>, <code>sdma_get_nbi</code>, <code>sdma_quiet</code>,
+                <code>roce_put_nbi</code>, <code>roce_get_nbi</code>, <code>handle_wait</code>
+              </td>
+              <td>13</td>
+              <td><code>netidsl/device/primitives/rma.py</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td>
+                <code>barrier_core</code>, <code>barrier_all</code>, <code>barrier</code>,
+                <code>fence</code>, <code>pipe_barrier</code>, <code>sync_all</code>, <code>sync</code>,
+                <code>cross_core_set_flag</code>, <code>cross_core_wait_flag</code>, <code>cross_rank_sync</code>
+              </td>
+              <td>10</td>
+              <td><code>netidsl/device/primitives/sync.py</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">信号 / 等待</span></td>
+              <td>
+                <code>signal_set</code>, <code>signal_add</code>, <code>signal_fetch</code>,
+                <code>signal_wait_until</code>, <code>wait_until</code>, <code>test</code>
+              </td>
+              <td>6</td>
+              <td><code>netidsl/device/primitives/signal.py</code>, <code>netidsl/device/primitives/wait_test.py</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">地址 / Team</span></td>
+              <td>
+                <code>peer_ptr</code>, <code>team_my_pe</code>, <code>team_n_pes</code>,
+                <code>team_translate_pe</code>, <code>team_pe_mapping</code>
+              </td>
+              <td>5</td>
+              <td><code>netidsl/device/primitives/address.py</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td>
+                <code>gm_store</code>, <code>gm_load</code>, <code>cache_line_invalidate</code>,
+                <code>int_p</code>, <code>int_g</code>, <code>long_p</code>, <code>long_g</code>, <code>float_p</code>, <code>float_g</code>
+              </td>
+              <td>9</td>
+              <td><code>netidsl/device/primitives/memory_scalar.py</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">计算阶段</span></td>
+              <td><code>compute_stage</code></td>
+              <td>1</td>
+              <td><code>netidsl/device/primitives/compute_trace.py</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>2) 硬件操作总表（L3）</h2>
+        <span class="note">仅统计 `level = hardware` 的操作类型</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>领域</th>
+              <th>硬件操作（op_type）</th>
+              <th>典型来源</th>
+              <th>说明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="chip">MTE/数据搬移</span></td><td><code>OP_COPY_GM2UB</code></td><td><code>netidsl/hardware/memory_ops.py</code></td><td>GM -> UB 复制（MTE2）</td></tr>
+            <tr><td><span class="chip">MTE/数据搬移</span></td><td><code>OP_COPY_UB2GM</code></td><td><code>netidsl/hardware/memory_ops.py</code></td><td>UB -> GM 复制（MTE3）</td></tr>
+            <tr><td><span class="chip">Stage Claim</span></td><td><code>OP_COPY_GM2L1</code></td><td><code>netidsl/device/primitives/compute_trace.py</code></td><td>compute_stage 的 MTE2 声明映射</td></tr>
+            <tr><td><span class="chip">Stage Claim</span></td><td><code>OP_COPY_L12L0</code></td><td><code>netidsl/device/primitives/compute_trace.py</code></td><td>compute_stage 的 MTE1 声明映射</td></tr>
+            <tr><td><span class="chip">Stage Claim</span></td><td><code>OP_COPY_L02L1</code></td><td><code>netidsl/device/primitives/compute_trace.py</code></td><td>compute_stage 的 MTE1 声明映射</td></tr>
+            <tr><td><span class="chip">Stage Claim</span></td><td><code>OP_FIXPIPE_L0C2GM</code></td><td><code>netidsl/device/primitives/compute_trace.py</code></td><td>compute_stage 的 FIXPIPE 声明映射</td></tr>
+            <tr><td><span class="chip">Stage Claim</span></td><td><code>OP_COMPUTE_STAGE_PH</code></td><td><code>netidsl/device/primitives/compute_trace.py</code></td><td>AIC/AIV 计算占位硬件事实</td></tr>
+
+            <tr><td><span class="chip">RDMA</span></td><td><code>OP_RDMA_POST_SEND</code></td><td><code>netidsl/hardware/rdma_ops.py</code></td><td>RDMA WRITE/READ WQE 提交</td></tr>
+            <tr><td><span class="chip">RDMA</span></td><td><code>OP_RDMA_POLL_CQ</code></td><td><code>netidsl/hardware/rdma_ops.py</code></td><td>RDMA CQ 轮询完成</td></tr>
+            <tr><td><span class="chip">SDMA</span></td><td><code>OP_SDMA_POST_SEND</code></td><td><code>netidsl/device/engines/sdma.py</code></td><td>SDMA 发送/接收提交</td></tr>
+
+            <tr><td><span class="chip">事件/Flag</span></td><td><code>OP_SET_FLAG</code></td><td><code>netidsl/hardware/events.py</code></td><td>硬件事件 set</td></tr>
+            <tr><td><span class="chip">事件/Flag</span></td><td><code>OP_WAIT_FLAG</code></td><td><code>netidsl/hardware/events.py</code></td><td>硬件事件 wait</td></tr>
+            <tr><td><span class="chip">缓存</span></td><td><code>OP_CACHE_FLUSH</code></td><td><code>netidsl/hardware/events.py</code></td><td>全局缓存刷新</td></tr>
+            <tr><td><span class="chip">缓存</span></td><td><code>OP_CACHE_LINE_INVALIDATE</code></td><td><code>netidsl/device/primitives/memory_scalar.py</code></td><td>单 cache line 失效</td></tr>
+
+            <tr><td><span class="chip">GM 标量</span></td><td><code>OP_GM_STORE</code></td><td><code>netidsl/device/primitives/memory_scalar.py</code></td><td>GM 写（含 signal 语义写）</td></tr>
+            <tr><td><span class="chip">GM 标量</span></td><td><code>OP_GM_LOAD</code></td><td><code>netidsl/device/primitives/memory_scalar.py</code></td><td>GM 读（含 signal/test/wait 轮询读）</td></tr>
+
+            <tr><td><span class="chip">同步</span></td><td><code>OP_PIPE_BARRIER</code></td><td><code>netidsl/device/primitives/sync.py</code></td><td>pipe 级 barrier</td></tr>
+            <tr><td><span class="chip">同步</span></td><td><code>OP_ASCENDC_SYNCALL</code></td><td><code>netidsl/device/primitives/sync.py</code></td><td>AscendC 核内/组内 sync</td></tr>
+            <tr><td><span class="chip">同步</span></td><td><code>OP_BARRIER_NOTIFY</code></td><td><code>netidsl/device/primitives/sync.py</code></td><td>跨 rank 屏障通知</td></tr>
+            <tr><td><span class="chip">同步</span></td><td><code>OP_BARRIER_WAIT</code></td><td><code>netidsl/device/primitives/sync.py</code></td><td>跨 rank 屏障等待</td></tr>
+            <tr><td><span class="chip">同步</span></td><td><code>OP_ASCENDC_CROSS_CORE_SET_FLAG</code></td><td><code>netidsl/device/primitives/sync.py</code></td><td>跨核置位</td></tr>
+            <tr><td><span class="chip">同步</span></td><td><code>OP_ASCENDC_CROSS_CORE_WAIT_FLAG</code></td><td><code>netidsl/device/primitives/sync.py</code></td><td>跨核等待</td></tr>
+
+            <tr><td><span class="chip">等待检查</span></td><td><code>OP_SIGNAL_WAIT_CHECK</code></td><td><code>netidsl/device/primitives/signal.py</code></td><td>signal_wait_until 轮询检查</td></tr>
+            <tr><td><span class="chip">等待检查</span></td><td><code>OP_WAIT_UNTIL_CHECK</code></td><td><code>netidsl/device/primitives/wait_test.py</code></td><td>wait_until 条件检查</td></tr>
+            <tr><td><span class="chip">等待检查</span></td><td><code>OP_TEST_CHECK</code></td><td><code>netidsl/device/primitives/wait_test.py</code></td><td>test 条件检查</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>3) 原语 -> 硬件操作映射矩阵（按类）</h2>
+        <span class="note">对应关系分为: 直接 / 间接（封装） / 条件分支（按 engine 或配置）</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>类别</th>
+              <th>原语</th>
+              <th>对应硬件操作</th>
+              <th>映射类型</th>
+              <th>关键证据链</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td rowspan="13"><span class="chip">RMA / 传输</span></td>
+              <td><code>put</code></td>
+              <td><code>put_nbi</code> 路径 + <code>OP_PIPE_BARRIER</code> + <code>OP_RDMA_POLL_CQ</code> + <code>OP_CACHE_FLUSH</code></td>
+              <td><span class="chip warn">间接</span></td>
+              <td><code>rma.py:33-48</code> -> <code>rma.py:50-105</code> -> <code>rma.py:247-279</code></td>
+            </tr>
+            <tr><td><code>get</code></td><td><code>get_nbi</code> 路径 + <code>OP_PIPE_BARRIER</code> + <code>OP_RDMA_POLL_CQ</code> + <code>OP_CACHE_FLUSH</code></td><td><span class="chip warn">间接</span></td><td><code>rma.py:173-187</code> -> <code>rma.py:190-245</code> -> <code>rma.py:247-279</code></td></tr>
+            <tr><td><code>put_nbi</code></td><td>MTE: <code>OP_SET_FLAG</code>/<code>OP_WAIT_FLAG</code> + <code>OP_COPY_GM2UB</code>/<code>OP_COPY_UB2GM</code>; SDMA: <code>OP_SDMA_POST_SEND</code>; RDMA: <code>OP_RDMA_POST_SEND</code></td><td><span class="chip warn">条件分支</span></td><td><code>rma.py:50-105</code>, <code>engines/mte.py</code>, <code>engines/sdma.py</code>, <code>engines/rdma.py</code></td></tr>
+            <tr><td><code>get_nbi</code></td><td>MTE/SDMA/RDMA 同上（方向为读取）</td><td><span class="chip warn">条件分支</span></td><td><code>rma.py:190-245</code></td></tr>
+            <tr><td><code>putmem_signal_nbi</code></td><td><code>put_nbi</code> 路径 + <code>OP_GM_STORE</code>/<code>OP_GM_LOAD</code></td><td><span class="chip warn">间接</span></td><td><code>rma.py:108-155</code> -> <code>rma.py:50-105</code> + <code>signal.py:82-164</code></td></tr>
+            <tr><td><code>putmem_signal</code></td><td><code>putmem_signal_nbi</code> 路径 + <code>quiet</code> 路径</td><td><span class="chip warn">间接</span></td><td><code>rma.py:158-170</code> + <code>rma.py:247-279</code></td></tr>
+            <tr><td><code>quiet</code></td><td><code>OP_PIPE_BARRIER</code> + <code>OP_RDMA_POLL_CQ</code> + <code>OP_CACHE_FLUSH</code></td><td><span class="chip">直接</span></td><td><code>rma.py:247-279</code></td></tr>
+            <tr><td><code>sdma_put_nbi</code></td><td><code>OP_SDMA_POST_SEND</code></td><td><span class="chip">直接</span></td><td><code>rma.py:282-301</code> -> <code>engines/sdma.py:1-13</code></td></tr>
+            <tr><td><code>sdma_get_nbi</code></td><td><code>OP_SDMA_POST_SEND</code></td><td><span class="chip">直接</span></td><td><code>rma.py:303-322</code> -> <code>engines/sdma.py:1-13</code></td></tr>
+            <tr><td><code>sdma_quiet</code></td><td><code>OP_PIPE_BARRIER</code> + <code>OP_CACHE_FLUSH</code></td><td><span class="chip">直接</span></td><td><code>rma.py:324-337</code></td></tr>
+            <tr><td><code>roce_put_nbi</code></td><td><code>OP_RDMA_POST_SEND</code>（WRITE）</td><td><span class="chip">直接</span></td><td><code>rma.py:339-358</code> -> <code>rdma_ops.py:11-45</code></td></tr>
+            <tr><td><code>roce_get_nbi</code></td><td><code>OP_RDMA_POST_SEND</code>（READ）</td><td><span class="chip">直接</span></td><td><code>rma.py:361-380</code> -> <code>rdma_ops.py:11-45</code></td></tr>
+            <tr><td><code>handle_wait</code></td><td><code>OP_RDMA_POLL_CQ</code></td><td><span class="chip">直接</span></td><td><code>rma.py:383-394</code> -> <code>rdma_ops.py:47-87</code></td></tr>
+
+            <tr>
+              <td rowspan="10"><span class="chip">同步 / 屏障</span></td>
+              <td><code>barrier_core</code></td><td><code>OP_ASCENDC_SYNCALL</code></td><td><span class="chip">直接</span></td><td><code>sync.py:10-25</code></td>
+            </tr>
+            <tr><td><code>barrier_all</code></td><td><code>OP_ASCENDC_SYNCALL</code> + <code>OP_BARRIER_NOTIFY</code> + <code>OP_BARRIER_WAIT</code></td><td><span class="chip">直接</span></td><td><code>sync.py:27-49</code></td></tr>
+            <tr><td><code>barrier</code></td><td><code>OP_ASCENDC_SYNCALL</code> + <code>OP_BARRIER_NOTIFY</code> + <code>OP_BARRIER_WAIT</code>（team 分支）</td><td><span class="chip warn">条件分支</span></td><td><code>sync.py:51-79</code></td></tr>
+            <tr><td><code>fence</code></td><td><code>OP_PIPE_BARRIER</code></td><td><span class="chip warn">间接</span></td><td><code>sync.py:82-85</code> -> <code>sync.py:87-103</code></td></tr>
+            <tr><td><code>pipe_barrier</code></td><td><code>OP_PIPE_BARRIER</code></td><td><span class="chip">直接</span></td><td><code>sync.py:87-103</code></td></tr>
+            <tr><td><code>sync_all</code></td><td><code>OP_ASCENDC_SYNCALL</code></td><td><span class="chip">直接</span></td><td><code>sync.py:105-125</code></td></tr>
+            <tr><td><code>sync</code></td><td><code>OP_ASCENDC_SYNCALL</code>（team=None 或 team 分支）</td><td><span class="chip warn">条件分支</span></td><td><code>sync.py:128-147</code></td></tr>
+            <tr><td><code>cross_core_set_flag</code></td><td><code>OP_ASCENDC_CROSS_CORE_SET_FLAG</code></td><td><span class="chip">直接</span></td><td><code>sync.py:149-174</code></td></tr>
+            <tr><td><code>cross_core_wait_flag</code></td><td><code>OP_ASCENDC_CROSS_CORE_WAIT_FLAG</code></td><td><span class="chip">直接</span></td><td><code>sync.py:176-198</code></td></tr>
+            <tr><td><code>cross_rank_sync</code></td><td><code>OP_GM_STORE</code> + <code>OP_CACHE_LINE_INVALIDATE</code> + <code>OP_SIGNAL_WAIT_CHECK</code> + <code>OP_ASCENDC_SYNCALL</code></td><td><span class="chip">直接</span></td><td><code>sync.py:201-257</code> + <code>memory_scalar.py</code> + <code>signal.py</code></td></tr>
+
+            <tr>
+              <td rowspan="6"><span class="chip">信号 / 等待</span></td>
+              <td><code>signal_set</code></td><td><code>OP_GM_STORE</code></td><td><span class="chip">直接</span></td><td><code>signal.py:82-116</code></td>
+            </tr>
+            <tr><td><code>signal_add</code></td><td><code>OP_GM_LOAD</code> + <code>OP_GM_STORE</code></td><td><span class="chip">直接</span></td><td><code>signal.py:118-165</code></td></tr>
+            <tr><td><code>signal_fetch</code></td><td><code>OP_GM_LOAD</code></td><td><span class="chip">直接</span></td><td><code>signal.py:167-200</code></td></tr>
+            <tr><td><code>signal_wait_until</code></td><td><code>OP_SIGNAL_WAIT_CHECK</code></td><td><span class="chip">直接</span></td><td><code>signal.py:203-288</code></td></tr>
+            <tr><td><code>wait_until</code></td><td><code>OP_GM_LOAD</code> + <code>OP_CACHE_LINE_INVALIDATE</code> + <code>OP_WAIT_UNTIL_CHECK</code></td><td><span class="chip">直接</span></td><td><code>wait_test.py:71-85</code></td></tr>
+            <tr><td><code>test</code></td><td><code>OP_GM_LOAD</code> + <code>OP_CACHE_LINE_INVALIDATE</code> + <code>OP_TEST_CHECK</code></td><td><span class="chip">直接</span></td><td><code>wait_test.py:87-101</code></td></tr>
+
+            <tr>
+              <td rowspan="5"><span class="chip">地址 / Team</span></td>
+              <td><code>peer_ptr</code></td><td><span class="muted">无直接 L3 硬件操作, 仅地址解析</span></td><td><span class="chip warn">无硬件事件</span></td><td><code>address.py:15-25</code></td>
+            </tr>
+            <tr><td><code>team_my_pe</code></td><td><span class="muted">无直接 L3 硬件操作, 仅 team 计算</span></td><td><span class="chip warn">无硬件事件</span></td><td><code>address.py:28-41</code></td></tr>
+            <tr><td><code>team_n_pes</code></td><td><span class="muted">无直接 L3 硬件操作, 仅 team 计算</span></td><td><span class="chip warn">无硬件事件</span></td><td><code>address.py:43-45</code></td></tr>
+            <tr><td><code>team_translate_pe</code></td><td><span class="muted">无直接 L3 硬件操作, 仅索引映射</span></td><td><span class="chip warn">无硬件事件</span></td><td><code>address.py:47-56</code></td></tr>
+            <tr><td><code>team_pe_mapping</code></td><td><span class="muted">无直接 L3 硬件操作, 仅成员映射</span></td><td><span class="chip warn">无硬件事件</span></td><td><code>address.py:59-61</code></td></tr>
+
+            <tr>
+              <td rowspan="9"><span class="chip">GM 标量访问</span></td>
+              <td><code>gm_store</code></td><td><code>OP_GM_STORE</code></td><td><span class="chip">直接</span></td><td><code>memory_scalar.py:38-69</code></td>
+            </tr>
+            <tr><td><code>gm_load</code></td><td><code>OP_GM_LOAD</code></td><td><span class="chip">直接</span></td><td><code>memory_scalar.py:72-104</code></td></tr>
+            <tr><td><code>cache_line_invalidate</code></td><td><code>OP_CACHE_LINE_INVALIDATE</code></td><td><span class="chip">直接</span></td><td><code>memory_scalar.py:107-125</code></td></tr>
+            <tr><td><code>int_p</code></td><td><code>OP_GM_STORE</code></td><td><span class="chip warn">间接</span></td><td><code>memory_scalar.py:127-150</code> -> <code>gm_store</code></td></tr>
+            <tr><td><code>long_p</code></td><td><code>OP_GM_STORE</code></td><td><span class="chip warn">间接</span></td><td><code>memory_scalar.py:127-150</code> -> <code>gm_store</code></td></tr>
+            <tr><td><code>float_p</code></td><td><code>OP_GM_STORE</code></td><td><span class="chip warn">间接</span></td><td><code>memory_scalar.py:127-150</code> -> <code>gm_store</code></td></tr>
+            <tr><td><code>int_g</code></td><td><code>OP_GM_LOAD</code></td><td><span class="chip warn">间接</span></td><td><code>memory_scalar.py:132-154</code> -> <code>gm_load</code></td></tr>
+            <tr><td><code>long_g</code></td><td><code>OP_GM_LOAD</code></td><td><span class="chip warn">间接</span></td><td><code>memory_scalar.py:132-154</code> -> <code>gm_load</code></td></tr>
+            <tr><td><code>float_g</code></td><td><code>OP_GM_LOAD</code></td><td><span class="chip warn">间接</span></td><td><code>memory_scalar.py:132-154</code> -> <code>gm_load</code></td></tr>
+
+            <tr>
+              <td><span class="chip">计算阶段</span></td>
+              <td><code>compute_stage</code></td>
+              <td>
+                按 claim 映射: <code>OP_COPY_GM2UB</code>, <code>OP_COPY_GM2L1</code>, <code>OP_COPY_UB2GM</code>,
+                <code>OP_COPY_L12L0</code>, <code>OP_COPY_L02L1</code>, <code>OP_FIXPIPE_L0C2GM</code>, <code>OP_COMPUTE_STAGE_PH</code>
+              </td>
+              <td><span class="chip warn">条件分支</span></td>
+              <td><code>compute_trace.py:57-85,124-148</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>4) 原语逐项作用与 Reference 依据</h2>
+        <span class="note">每个原语都给出“具体作用 + reference 文档/代码”。若 reference 无同名接口, 会明确标注为 NetiDSL 语义映射。</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>类别</th>
+              <th>原语</th>
+              <th>具体作用</th>
+              <th>Reference 文档与代码</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>put</code></td>
+              <td class="desc">阻塞式连续写, 语义等价于“异步传输发起后等待完成”。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_rma.h:154-163</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_rma.hpp:264-278</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>get</code></td>
+              <td class="desc">阻塞式连续读, 语义等价于“异步读取后执行完成等待”。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_rma.h:154-163</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_rma.hpp:79-93</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>put_nbi</code></td>
+              <td class="desc">非阻塞连续写。典型实现为 MTE 的 GM->UB->GM 流水, 配合硬事件 ping-pong 做阶段同步。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/engine/shmem_device_mte.h:93-106</code><br>代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_mte.hpp:170-200</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>get_nbi</code></td>
+              <td class="desc">非阻塞连续读。典型实现为远端 GM->本地 UB->本地 GM 的流水化搬移。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/engine/shmem_device_mte.h:29-43</code><br>代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_mte.hpp:47-77</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>putmem_signal</code></td>
+              <td class="desc">同步 put + 远端 signal 更新。数据传输完成后再执行 signal set/add。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_so.h:54-69</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_so.hpp:53-69</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>putmem_signal_nbi</code></td>
+              <td class="desc">异步 put + signal 更新。先做 nonblocking 传输, 再执行 fence 与 signal 操作。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_so.h:228-243</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_so.hpp:153-169</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>quiet</code></td>
+              <td class="desc">保证当前 PE 已发起通信完成并对外可见, 包含流水清空与整缓存刷回。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_mo.h:23-34</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_mo.hpp:16-23</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>sdma_put_nbi</code></td>
+              <td class="desc">显式走 SDMA 的异步 put。通过构造 SQE、提交队列并敲 doorbell 发起。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/engine/shmem_device_sdma.h:64-79</code><br>代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_sdma.hpp:170-246,261-275</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>sdma_get_nbi</code></td>
+              <td class="desc">显式走 SDMA 的异步 get。复用 SDMA post-send 路径发起远端读搬移。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/engine/shmem_device_sdma.h:29-45</code><br>代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_sdma.hpp:170-246,294-308</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>sdma_quiet</code></td>
+              <td class="desc">等待 SDMA 已提交任务完成, 通过 flag 轮询并执行清零收尾。</td>
+              <td class="ref">代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_sdma.hpp:135-168,327-343</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>roce_put_nbi</code></td>
+              <td class="desc">显式走 RoCE/RDMA WRITE 的异步 put, 本质是提交 RDMA send WQE。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/engine/shmem_device_rdma.h:96-124</code><br>代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_rdma.hpp:122-177,460-490</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>roce_get_nbi</code></td>
+              <td class="desc">显式走 RoCE/RDMA READ 的异步 get, 由 RDMA post-send 提交 READ WQE。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/engine/shmem_device_rdma.h:29-60</code><br>代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_rdma.hpp:223-231,390-421</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">RMA / 传输</span></td>
+              <td><code>handle_wait</code></td>
+              <td class="desc">Host 侧 handle 等待语义: 在 stream 上触发设备核, 对 team 内 peer 执行 roce quiet, 保证通信完成。</td>
+              <td class="ref">示例: <code>references/shmem/examples/rdma_demo/main.cpp:64</code>, <code>references/shmem/examples/rdma_handlewait_test/use_handlewait/main.cpp:70</code><br>代码: <code>references/shmem/src/host/sync/shmemi_sync.cpp:37-40</code>, <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:424-454</code></td>
+            </tr>
+
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>barrier_core</code></td>
+              <td class="desc">核内/同 rank 向量核同步点。混合核下走 <code>SyncAll</code>, 否则走软同步逻辑。</td>
+              <td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:75-84</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>barrier_all</code></td>
+              <td class="desc">全 PE 屏障。要求所有 PE 到达, 并保证屏障前 RMA/AMO 更新完成且可见。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_cc.h:57-77</code><br>代码: <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:179-218,325-332</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>barrier</code></td>
+              <td class="desc">team 作用域屏障。逻辑上与 <code>barrier_all</code> 同构, 作用范围由 team 决定。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_cc.h:57-70</code><br>代码: <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:325-332</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>fence</code></td>
+              <td class="desc">顺序语义接口。reference 中因硬件能力限制实现为 quiet 等价语义（既排序也完成）。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_mo.h:38-48</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_mo.hpp:34-37</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>pipe_barrier</code></td>
+              <td class="desc">AIV 内流水屏障, 用于约束不同引擎阶段次序, 防止后续阶段越过当前阶段。</td>
+              <td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmem_device_mo.hpp:19</code>, <code>references/shmem/src/device/gm2gm/engine/shmem_device_sdma.hpp:36,245</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>sync_all</code></td>
+              <td class="desc">全核同步语义。强调已发起内存写入的可见性, 与 barrier 相比不要求远端更新完成。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_cc.h:97-110</code><br>代码: <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:241</code>, <code>references/shmem/examples/dispatch_gmm_combine/include/sync_util.h:74</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>sync</code></td>
+              <td class="desc">team 作用域的 sync 语义。与 <code>sync_all</code> 一致, 但范围收敛到指定 team。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_cc.h:97-104</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>cross_core_set_flag</code></td>
+              <td class="desc">跨核阶段标志置位, 常用于“AIV 通知 AIC 当前阶段完成”。</td>
+              <td class="ref">示例: <code>references/shmem/examples/dispatch_gmm_combine/include/dispatch_gmm_combine.h:241,661,719</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>cross_core_wait_flag</code></td>
+              <td class="desc">跨核等待指定阶段号, 常用于“AIC 等待 AIV 通信/预处理完成”。</td>
+              <td class="ref">示例: <code>references/shmem/examples/dispatch_gmm_combine/include/dispatch_gmm_combine.h:231,431,716</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">同步 / 屏障</span></td>
+              <td><code>cross_rank_sync</code></td>
+              <td class="desc">软件化跨 rank 屏障链: 对等写远端计数, 做 cacheline 失效, 本地轮询等待, 最后全核对齐并推进轮次。</td>
+              <td class="ref">代码: <code>references/shmem/examples/dispatch_gmm_combine/include/sync_util.h:58-76</code></td>
+            </tr>
+
+            <tr>
+              <td><span class="chip">信号 / 等待</span></td>
+              <td><code>signal_set</code></td>
+              <td class="desc">将远端信号位设置为给定值, 并刷 cacheline 保证其他 rank 可见。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_p2p_sync.h:24-35</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_so.hpp:255-266</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">信号 / 等待</span></td>
+              <td><code>signal_add</code></td>
+              <td class="desc">对远端信号位做加法更新。reference 中用原子 add 路径完成远端累加。</td>
+              <td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmem_device_so.hpp:284-301</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">信号 / 等待</span></td>
+              <td><code>signal_fetch</code></td>
+              <td class="desc">读取信号位当前值, 读取前做 cacheline 失效以避免陈旧值。</td>
+              <td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmem_device_p2p_sync.hpp:66-70</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">信号 / 等待</span></td>
+              <td><code>signal_wait_until</code></td>
+              <td class="desc">阻塞等待信号值满足比较条件（EQ/NE/GT/GE/LT/LE）, 本质是带 dcci 的轮询。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_p2p_sync.h:39-51</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_p2p_sync.hpp:19-24,73-89,387-390</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">信号 / 等待</span></td>
+              <td><code>wait_until</code></td>
+              <td class="desc">通用地址等待。对任意 ivar 做比较等待, 语义与 signal_wait_until 同类但对象更通用。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_p2p_sync.h:53-74</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_p2p_sync.hpp:73-89,393-399</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">信号 / 等待</span></td>
+              <td><code>test</code></td>
+              <td class="desc">非阻塞条件检查。只做一次读取+比较并返回布尔结果, 不进入阻塞轮询。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_p2p_sync.h:338-363</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_p2p_sync.hpp:92-109</code></td>
+            </tr>
+
+            <tr>
+              <td><span class="chip">地址 / Team</span></td>
+              <td><code>peer_ptr</code></td>
+              <td class="desc">把本地对称地址翻译为目标 PE 上的对等地址, 用于远端 load/store 或通信发起。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/engine/shmem_device_mte.h:20-27</code><br>代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_mte.hpp:30-45</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">地址 / Team</span></td>
+              <td><code>team_my_pe</code></td>
+              <td class="desc">返回当前调用者在指定 team 内的 PE 编号。无成员资格时返回 -1。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/team/shmem_device_team.h:39-47</code><br>代码: <code>references/shmem/src/device/team/shmem_device_team.hpp:29-37</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">地址 / Team</span></td>
+              <td><code>team_n_pes</code></td>
+              <td class="desc">返回 team 内 PE 数量, 用于派生分组通信范围。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/team/shmem_device_team.h:50-58</code><br>代码: <code>references/shmem/src/device/team/shmem_device_team.hpp:39-47</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">地址 / Team</span></td>
+              <td><code>team_translate_pe</code></td>
+              <td class="desc">把 src_team 的局部 PE 编号映射到 dest_team 的局部编号。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/team/shmem_device_team.h:61-71</code><br>代码: <code>references/shmem/src/device/team/shmem_device_team.hpp:49-65</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">地址 / Team</span></td>
+              <td><code>team_pe_mapping</code></td>
+              <td class="desc">把 team 局部索引映射到全局 PE 编号, 便于跨 team 互操作。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/team/shmem_device_team.h:74-83</code><br>代码: <code>references/shmem/src/device/team/shmem_device_team.hpp:67-80</code></td>
+            </tr>
+
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td><code>gm_store</code></td>
+              <td class="desc">向 GM 地址写标量。常用于 barrier/sync 的计数器和标志位推进。</td>
+              <td class="ref">代码: <code>references/shmem/examples/dispatch_gmm_combine/include/sync_util.h:20-23</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td><code>gm_load</code></td>
+              <td class="desc">从 GM 地址读标量。常用于等待条件轮询前读取当前计数。</td>
+              <td class="ref">代码: <code>references/shmem/examples/dispatch_gmm_combine/include/sync_util.h:25-28</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td><code>cache_line_invalidate</code></td>
+              <td class="desc">对单 cacheline 做 clean+invalidate, 保证下一次读看到远端写入新值。</td>
+              <td class="ref">代码: <code>references/shmem/examples/dispatch_gmm_combine/include/sync_util.h:30-39</code>, <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:334-360</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td><code>int_p</code></td>
+              <td class="desc">单元素低时延 put（int 类型）。语义是把一个标量写到远端对称地址。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_rma.h:84-99</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_rma.hpp:55-63</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td><code>int_g</code></td>
+              <td class="desc">单元素低时延 get（int 类型）。读取前会做 cacheline 可见性处理。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_rma.h:118-135</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_rma.hpp:67-75</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td><code>long_p</code></td>
+              <td class="desc">单元素低时延 put（long 类型）。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_rma.h:84-99</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_rma.hpp:55-63</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td><code>long_g</code></td>
+              <td class="desc">单元素低时延 get（long 类型）。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_rma.h:118-135</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_rma.hpp:67-75</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td><code>float_p</code></td>
+              <td class="desc">单元素低时延 put（float 类型）。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_rma.h:84-99</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_rma.hpp:55-63</code></td>
+            </tr>
+            <tr>
+              <td><span class="chip">GM 标量访问</span></td>
+              <td><code>float_g</code></td>
+              <td class="desc">单元素低时延 get（float 类型）。</td>
+              <td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_rma.h:118-135</code><br>代码: <code>references/shmem/src/device/gm2gm/shmem_device_rma.hpp:67-75</code></td>
+            </tr>
+
+            <tr>
+              <td><span class="chip">计算阶段</span></td>
+              <td><code>compute_stage</code></td>
+              <td class="desc">NetiDSL 的“资源占用声明原语”。不直接等价 reference 中某个同名 API, 用于把 AIC/AIV 与 MTE/FIXPIPE 阶段事实显式落到 trace。</td>
+              <td class="ref">映射依据: <code>references/shmem/examples/dispatch_gmm_combine/include/copy_gm_to_l1_custom.h:28-43</code>, <code>references/shmem/examples/dispatch_gmm_combine/include/block_mmad_preload_fixpipe.h:286,311,367</code>, <code>references/shmem/examples/dispatch_gmm_combine/include/copy_l0c_to_gm_custom.h:46-69</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>5) 硬件操作逐项作用与 Reference 依据</h2>
+        <span class="note">按 L3 op_type 给出硬件含义、典型触发路径与 reference 证据。</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>硬件操作（op_type）</th>
+              <th>具体作用</th>
+              <th>常见触发原语</th>
+              <th>Reference 文档与代码</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>OP_COPY_GM2UB</code></td><td class="desc">MTE2 把 GM 数据搬到 UB, 是大多数 RMA 流水的第一段。</td><td><code>put_nbi</code>, <code>get_nbi</code></td><td class="ref">代码: <code>references/shmem/src/device/ub2gm/mte/shmem_device_mte.hpp:64-79,90-102</code></td></tr>
+            <tr><td><code>OP_COPY_UB2GM</code></td><td class="desc">MTE3 把 UB 数据写回 GM, 与 GM2UB 配对形成双段搬移。</td><td><code>put_nbi</code>, <code>get_nbi</code></td><td class="ref">代码: <code>references/shmem/src/device/ub2gm/mte/shmem_device_mte.hpp:17-32,42-54</code></td></tr>
+            <tr><td><code>OP_COPY_GM2L1</code></td><td class="desc">把 GM tile 装载到 L1, 作为后续 L1->L0/MMAD 的输入准备。</td><td><code>compute_stage</code></td><td class="ref">代码: <code>references/shmem/examples/dispatch_gmm_combine/include/copy_gm_to_l1_custom.h:28-43</code>, <code>references/shmem/examples/dispatch_gmm_combine/include/block_mmad_preload_fixpipe.h:191-200</code></td></tr>
+            <tr><td><code>OP_COPY_L12L0</code></td><td class="desc">把 L1 tile 下推到 L0A/L0B, 进入 MMAD 可执行输入缓冲。</td><td><code>compute_stage</code></td><td class="ref">代码: <code>references/shmem/examples/dispatch_gmm_combine/include/block_mmad_preload_fixpipe.h:286,311</code>, <code>references/shmem/examples/dispatch_gmm_combine/include/block_mmad_preload_async_fixpipe_quant.h:381,399</code></td></tr>
+            <tr><td><code>OP_COPY_L02L1</code></td><td class="desc">NetiDSL 的 stage-claim 反向搬移占位（L0->L1）。reference 未提供同名独立 API, 依据 L1/L0 双向布局抽象做语义映射。</td><td><code>compute_stage</code></td><td class="ref">映射依据: <code>references/shmem/examples/dispatch_gmm_combine/include/block_mmad_preload_fixpipe.h:68-71</code>, <code>references/shmem/examples/dispatch_gmm_combine/include/block_mmad_preload_async_fixpipe_quant.h:100-103</code></td></tr>
+            <tr><td><code>OP_FIXPIPE_L0C2GM</code></td><td class="desc">FIXPIPE 把 L0C 累加结果按量化/反量化参数写回 GM。</td><td><code>compute_stage</code></td><td class="ref">代码: <code>references/shmem/examples/dispatch_gmm_combine/include/copy_l0c_to_gm_custom.h:46-69</code>, <code>references/shmem/examples/dispatch_gmm_combine/include/block_mmad_preload_fixpipe.h:367-370</code></td></tr>
+            <tr><td><code>OP_COMPUTE_STAGE_PH</code></td><td class="desc">NetiDSL 的计算阶段占位硬件事实（AIC/AIV）。用于显式统计计算相位, 非 reference 同名 API。</td><td><code>compute_stage</code></td><td class="ref">映射依据: <code>references/shmem/examples/dispatch_gmm_combine/include/dispatch_gmm_combine.h:420-502,505-598</code></td></tr>
+
+            <tr><td><code>OP_RDMA_POST_SEND</code></td><td class="desc">构造并提交 RDMA WQE/SGE, 更新 head, 敲 doorbell 发起 READ/WRITE。</td><td><code>roce_put_nbi</code>, <code>roce_get_nbi</code>, <code>put_nbi/get_nbi(engine=RDMA)</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_rdma.hpp:122-177,180-210</code></td></tr>
+            <tr><td><code>OP_RDMA_POLL_CQ</code></td><td class="desc">轮询 CQE 直到目标 index, 并推进 CQ/WQ tail, 作为 RDMA quiet 的核心。</td><td><code>quiet</code>, <code>handle_wait</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_rdma.hpp:23-70,72-120,233-246</code></td></tr>
+            <tr><td><code>OP_SDMA_POST_SEND</code></td><td class="desc">提交 SDMA 传输描述符并触发 doorbell, 完成 SDMA 通路数据搬移。</td><td><code>sdma_put_nbi</code>, <code>sdma_get_nbi</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_sdma.hpp:170-246</code></td></tr>
+
+            <tr><td><code>OP_SET_FLAG</code></td><td class="desc">设置硬事件标志位, 用于引擎间依赖链（如 MTE2->MTE3）。</td><td><code>put_nbi/get_nbi</code>, <code>compute_stage</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_mte.hpp:63,67,73,186,190</code></td></tr>
+            <tr><td><code>OP_WAIT_FLAG</code></td><td class="desc">等待硬事件标志位满足, 保证前一阶段已完成后再进入下一阶段。</td><td><code>put_nbi/get_nbi</code>, <code>compute_stage</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/engine/shmem_device_mte.hpp:64,68,74,187,191</code></td></tr>
+            <tr><td><code>OP_CACHE_FLUSH</code></td><td class="desc">整缓存 clean+invalidate, 强化跨 PE 可见性边界。</td><td><code>quiet</code>, <code>sdma_quiet</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmem_device_mo.hpp:21-23</code>, <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:362-370</code></td></tr>
+            <tr><td><code>OP_CACHE_LINE_INVALIDATE</code></td><td class="desc">单 cacheline 的 clean+invalidate, 常用于软件轮询同步。</td><td><code>wait_until</code>, <code>test</code>, <code>cross_rank_sync</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:334-360</code>, <code>references/shmem/examples/dispatch_gmm_combine/include/sync_util.h:30-39</code></td></tr>
+
+            <tr><td><code>OP_GM_STORE</code></td><td class="desc">GM 标量写, 用于 signal 更新、barrier 计数推进、控制字更新。</td><td><code>signal_set</code>, <code>signal_add</code>, <code>cross_rank_sync</code></td><td class="ref">代码: <code>references/shmem/examples/dispatch_gmm_combine/include/sync_util.h:20-23</code>, <code>references/shmem/src/device/gm2gm/shmem_device_so.hpp:255-261</code></td></tr>
+            <tr><td><code>OP_GM_LOAD</code></td><td class="desc">GM 标量读, 用于 signal fetch 与 wait/test 前状态读取。</td><td><code>signal_fetch</code>, <code>signal_add</code>, <code>wait_until/test</code></td><td class="ref">代码: <code>references/shmem/examples/dispatch_gmm_combine/include/sync_util.h:25-28</code>, <code>references/shmem/src/device/gm2gm/shmem_device_p2p_sync.hpp:66-70,92-109</code></td></tr>
+
+            <tr><td><code>OP_PIPE_BARRIER</code></td><td class="desc">本核流水屏障, 对 MTE/向量/标量等管线的指令先后关系做硬约束。</td><td><code>pipe_barrier</code>, <code>quiet</code>, <code>sdma_quiet</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmem_device_mo.hpp:19</code>, <code>references/shmem/src/device/gm2gm/engine/shmem_device_sdma.hpp:36,245</code></td></tr>
+            <tr><td><code>OP_ASCENDC_SYNCALL</code></td><td class="desc">同 rank 全核同步, 使各核在阶段边界对齐。</td><td><code>barrier_core</code>, <code>sync_all</code>, <code>cross_rank_sync</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:80</code>, <code>references/shmem/examples/dispatch_gmm_combine/include/sync_util.h:74</code></td></tr>
+            <tr><td><code>OP_BARRIER_NOTIFY</code></td><td class="desc">Barrier 算法中的“通知邻居”阶段, 把当前轮次写到对端同步槽。</td><td><code>barrier_all</code>, <code>barrier</code></td><td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_cc.h:57-67</code><br>代码: <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:246-255</code></td></tr>
+            <tr><td><code>OP_BARRIER_WAIT</code></td><td class="desc">Barrier 算法中的“等待邻居”阶段, 轮询直到收到目标轮次信号。</td><td><code>barrier_all</code>, <code>barrier</code></td><td class="ref">文档: <code>references/shmem/include/device/gm2gm/shmem_device_cc.h:57-67</code><br>代码: <code>references/shmem/src/device/gm2gm/shmemi_device_cc.h:257-267</code></td></tr>
+            <tr><td><code>OP_ASCENDC_CROSS_CORE_SET_FLAG</code></td><td class="desc">跨核同步的 set 操作, 用于标记“某阶段已完成”。</td><td><code>cross_core_set_flag</code></td><td class="ref">示例: <code>references/shmem/examples/dispatch_gmm_combine/include/dispatch_gmm_combine.h:241,661,719</code></td></tr>
+            <tr><td><code>OP_ASCENDC_CROSS_CORE_WAIT_FLAG</code></td><td class="desc">跨核同步的 wait 操作, 用于等待对端阶段号。</td><td><code>cross_core_wait_flag</code></td><td class="ref">示例: <code>references/shmem/examples/dispatch_gmm_combine/include/dispatch_gmm_combine.h:231,431,716</code></td></tr>
+
+            <tr><td><code>OP_SIGNAL_WAIT_CHECK</code></td><td class="desc">对 signal_wait_until 轮询行为的检查记录（包含 cmp、spins、satisfied）。</td><td><code>signal_wait_until</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmem_device_p2p_sync.hpp:19-24,35-64,387-390</code></td></tr>
+            <tr><td><code>OP_WAIT_UNTIL_CHECK</code></td><td class="desc">对 wait_until 比较结果的检查记录, 表示单次检查是否满足条件。</td><td><code>wait_until</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmem_device_p2p_sync.hpp:73-89,393-399</code></td></tr>
+            <tr><td><code>OP_TEST_CHECK</code></td><td class="desc">对 test 比较结果的检查记录, 表示非阻塞测试结果。</td><td><code>test</code></td><td class="ref">代码: <code>references/shmem/src/device/gm2gm/shmem_device_p2p_sync.hpp:92-109,303-305</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="footer">
+      备注: 兼容别名 `putmem` / `getmem` 在 `netidsl/device/primitives/rma.py` 中存在, 当前公开导出集合以 `__all__` 为准。
+      本页可直接浏览器打开并截图。
+    </p>
+  </main>
+</body>
+</html>

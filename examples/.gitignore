@@ -1,0 +1,12 @@
+# 默认忽略 examples 下生成的输出文件
+*.csv
+*.json
+*.html
+*.pb
+
+# 允许纳入版本库的示例基线输出
+!collective/allgather/allgather.pb
+
+# Python 缓存
+__pycache__/
+*.pyc

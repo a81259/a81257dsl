@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package netidsl;
+
+message Buffer {
+    int64 addr = 1;
+    int64 size = 2;
+    string mem_type = 3;
+}
+
+message Operation {
+    string op_type = 1;
+    int32 rank = 2;
+    int32 aiv_idx = 3;
+    map<string, string> params = 4;
+}
+
+message HardwareConfig {
+    int64 gm_size = 1;
+    int64 ub_size = 2;
+    int32 aiv_num = 3;
+    int64 ub_dma_max_size = 4;
+    bool multi_rank_simulation = 5;
+}
+
+message Trace {
+    HardwareConfig config = 1;
+    int32 rank = 2;
+    int32 nranks = 3;
+    repeated Operation operations = 4;
+    string timestamp = 5;
+}
